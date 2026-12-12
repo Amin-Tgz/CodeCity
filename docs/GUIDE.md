@@ -194,6 +194,21 @@ On Windows, Explorer selects the source file or opens the project folder without
 containing folder in the default file manager; on macOS, Finder reveals it.
 The dependency map supports expanding and collapsing connections with **Show more** and **Show less** controls.
 
+Select **Include graph** to follow direct C/C++ header dependencies. Other
+languages show a **File graph** for imports. **Dependency graph** shows typed
+relationships such as inheritance, type use, and resolved calls. Hover over an
+arrow for its type and direction. In the module view, select a neighboring
+district to see the affected buildings, or choose **Show selected module** to
+focus on one module. **Types in this module** opens classes in the same file.
+
+In C, C++, Go, Python, and Rust, select a function or method from its building's
+member list. **Callers** and **Callees** show call sites with source file and
+line buttons. Call sites load when you select a function. **Open function
+source** jumps to the body when the analyzer
+linked a C/C++ declaration to its implementation. A label marks calls with
+unresolved destinations. The panel retains up to 20 unresolved sites per
+function and shows how many additional sites were omitted.
+
 ### Mixed-language scanning
 
 The portable launcher **always scans source** and does not look for CodeGraph.
@@ -205,7 +220,7 @@ and files over 2 MB are excluded; scans are capped at 20,000 source files.
 Skip warnings are available in the source badge's tooltip.
 
 JS/TS/JSX/TSX use the bundled TypeScript 5.9.3 syntax parser and an
-in-memory local symbol checker. Python, Java, C#, Go, C, and C++ use bundled
+in-memory local symbol checker. Python, Java, C#, Go, Rust, C, and C++ use bundled
 Tree-sitter WASM grammars; other languages retain explicitly labelled
 heuristic adapters. Nothing in the analyzed project is executed or loaded.
 Parser diagnostics lower confidence instead of silently claiming exact counts.
@@ -214,18 +229,24 @@ version, count rules, ranges, confidence, and limitations. The JS/TS checker
 follows relative imports, aliases, namespace imports and re-exports, and
 respects lexical shadowing. External packages, tsconfig path aliases, dynamic
 dispatch, HTTP/RPC, and cross-language runtime calls remain unresolved.
-Dependencies for languages other than JS/TS are module-reference estimates.
+Python follows local imports and bases, Go resolves packages under project
+`go.mod` files, and Rust indexes local crates under `Cargo.toml` files. Direct
+calls and some calls through typed receivers are resolved against that local
+source. Dynamic Python dispatch, Go interface dispatch, Rust macros and trait
+dispatch, and complex receiver expressions can leave a call unresolved.
 C/C++ includes use syntax nodes (ignoring comments and string literals),
 resolve quoted headers beside their source, and recognize public include roots
 such as `modules/core/include/opencv2`. If `compile_commands.json` exists at
 the project root or under `build/`, include resolution uses the per-file
-`-I`, `-isystem`, `-iquote`, and `/I` paths in their declared order. Commands
+`-I`, `-isystem`, `-iquote`, and `/I` paths in their declared order. Headers
+reached from a translation unit inherit its include search paths. Commands
 are only read, never executed. Ambiguous headers are reported without
-inventing a connection. Include roads connect file modules; they do not claim
-that the first class in a header was called. C++ types include namespace and
-nested type names, with declaration ranges, overloads and fields from syntax.
-Preprocessing and compiler-based C++ call graphs are not included; macro-heavy
-code can still have low-confidence metrics. The compilation database format
+inventing a connection. C++ types include namespace and nested type names,
+with declaration ranges, inheritance and declared type use from syntax. C and
+C++ link visible declarations to uniquely identified definitions. The analyzer
+leaves function pointers, ambiguous overloads, and unsupported dynamic calls
+unresolved. Conditional sources are analyzed as written, so macro-heavy code
+can have low-confidence results. The compilation database format
 is documented by [Clang](https://clang.llvm.org/docs/JSONCompilationDatabase.html).
 Generated source outside excluded output folders remains visible with a
 path/header classification and is excluded from investigation rankings.
@@ -284,7 +305,8 @@ The audit validates IDs and roads, records parser confidence and dependency
 evidence, and checks representative OpenCV include connections. Research
 checkouts and reports stay in ignored `output/research/`.
 See [RESEARCH.md](RESEARCH.md) for the measured before/after results and
-remaining analysis limits.
+remaining analysis limits. See [Graph verification](GRAPH_VERIFICATION.md) to
+repeat the pinned five-language audit and check its acceptance criteria.
 
 ### Source and dependency investigation
 

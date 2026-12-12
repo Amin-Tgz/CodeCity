@@ -754,6 +754,12 @@ button:active:not(:disabled) { transform: scale(.97); }
 
 .relationship-diagram { margin-block: 12px 18px; padding-bottom: 14px; border-bottom: 1px solid var(--panel-border); }
 .relationship-diagram h3 { margin: 0 0 10px; font-size: 14px; }
+.relationship-views .mini-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.function-calls { margin-block: 10px; }
+.function-calls h3 { margin-block: 0 6px; overflow-wrap: anywhere; }
+.function-calls details { margin-top: 8px; }
+.call-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; margin-block: 5px; }
+.call-row .mini-btn { max-width: 100%; overflow-wrap: anywhere; text-align: start; }
 .relationship-diagram svg { display: block; width: 100%; height: auto; }
 .relationship-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; }
 .relationship-legend span::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-inline-end: 5px; }

@@ -126,7 +126,7 @@ export function renderDetails(building, { onMember, onClose, city, onSelect } = 
     </div>
     <div id="details-body">
     <table>${rows.map(([k, v]) => `<tr ${['kind','line','top-level funcs','complexity','source type'].includes(k)?'data-advanced':''}><td>${escapeHtml(t(k))}</td><td ${k === 'file' ? 'dir="ltr"' : ''}>${['LOC','methods (NOM)','attributes (NOA)','dependencies','complexity'].includes(k)?`<button class="metric-explain mini-btn" data-metric="${({'LOC':'loc','methods (NOM)':'nom','attributes (NOA)':'noa','dependencies':'deps','complexity':'complexity'})[k]}" title="Explain this metric">${escapeHtml(String(v))}</button>`:escapeHtml(k==='kind'?t(String(v)):String(v))}</td></tr>`).join('')}</table>
-    <div data-advanced>${membersHtml}</div>
+    <div ${city?.model.meta.analysis?.callLanguages?.includes(building.language)?'':'data-advanced'}>${membersHtml}</div>
     <div class="details-actions">
       <button id="details-open-file" class="mini-btn">copy path</button>
       <button id="details-reveal" class="mini-btn" ${canReveal()?'':'disabled title="File manager requires the native launcher."'}>Open in file manager</button>

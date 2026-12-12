@@ -31,24 +31,55 @@ async function readCompileCommands(root,warnings) {
 }
 function createResolver(parsed,{commands=[]}={}) {
   const byFile=new Map(parsed.map(f=>[f.file,f])),refs=new Map(),commandsByFile=new Map();
-  for(const c of commands){if(!commandsByFile.has(c.file))commandsByFile.set(c.file,[]);commandsByFile.get(c.file).push(c);}
+  const inherited=new Map(),configs=new Map();
+  for(const command of commands){
+    const key=JSON.stringify([command.quoteDirs,command.dirs]);
+    if(!configs.has(key))configs.set(key,{...command,files:[]});
+    const config=configs.get(key);config.files.push(command.file);
+    if(!commandsByFile.has(command.file))commandsByFile.set(command.file,new Set());
+    commandsByFile.get(command.file).add(config);
+  }
   const add=(ref,file)=>{if(!refs.has(ref))refs.set(ref,new Set());refs.get(ref).add(file);};
   for(const f of parsed.filter(f=>['c','cpp'].includes(f.lang))) {
     add(path.posix.basename(f.file),f.file);
     // Public include roots, including OpenCV's modules/*/include/opencv2/… .
     for(const m of f.file.matchAll(/(?:^|\/)(?:include|includes|inc)\//g))add(f.file.slice(m.index+m[0].length),f.file);
   }
+  function local(f,include,ref) {
+    if(!include.quoted)return null;
+    const candidate=path.posix.normalize(path.posix.join(path.posix.dirname(f.file),ref));
+    return byFile.has(candidate)?candidate:null;
+  }
+  function configured(include,ref,config) {
+    for(const dir of [...(include.quoted?config.quoteDirs:[]),...config.dirs]) {
+      const candidate=path.posix.normalize(path.posix.join(dir,ref));
+      if(byFile.has(candidate))return candidate;
+    }
+    return null;
+  }
+  for(const config of configs.values()) {
+    const pending=[...new Set(config.files)],visited=new Set(pending);
+    while(pending.length) {
+      const file=byFile.get(pending.pop());
+      if(!file)continue;
+      for(const include of file.includes||[]) {
+        const ref=normalize(include.ref),target=local(file,include,ref)||configured(include,ref,config);
+        if(!target||visited.has(target))continue;
+        visited.add(target);pending.push(target);
+        if(!inherited.has(target))inherited.set(target,new Set());
+        inherited.get(target).add(config);
+      }
+    }
+  }
   return (f,include)=>{
     const ref=normalize(include.ref);
-    if(include.quoted){const local=path.posix.normalize(path.posix.join(path.posix.dirname(f.file),ref));if(byFile.has(local))return {target:local,reason:'relative include',confidence:'high'};}
+    const relative=local(f,include,ref);
+    if(relative)return {target:relative,reason:'relative include',confidence:'high'};
     const qt=path.posix.join(path.posix.dirname(f.file),ref.replace(/(^|\/)ui_([^/]+)\.h$/,'$1$2.ui'));
     if(byFile.has(qt)&&qt.endsWith('.ui'))return {target:qt,reason:'Qt generated header maps to UI source',confidence:'medium'};
-    const configs=commandsByFile.get(f.file);
-    if(configs?.length) {
-      const targets=new Set();
-      for(const c of configs)for(const dir of [...(include.quoted?c.quoteDirs:[]),...c.dirs]) {
-        const candidate=path.posix.normalize(path.posix.join(dir,ref));if(byFile.has(candidate)){targets.add(candidate);break;}
-      }
+    const configs=commandsByFile.get(f.file)||inherited.get(f.file);
+    if(configs?.size) {
+      const targets=new Set([...configs].map(config=>configured(include,ref,config)).filter(Boolean));
       if(targets.size===1)return {target:[...targets][0],reason:'compilation database include path',confidence:'high'};
       return {reason:targets.size?'ambiguous compilation configurations':'unresolved include in compilation database',candidates:[...targets]};
     }

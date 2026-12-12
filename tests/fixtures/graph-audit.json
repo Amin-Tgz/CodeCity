@@ -1,0 +1,31 @@
+{
+  "cobra": [
+    {"kind":"import","from":{"file":"doc/md_docs.go"},"to":{"district":"."}},
+    {"kind":"function call","from":{"file":"doc/md_docs.go","name":"GenMarkdownTree"},"to":{"file":"doc/md_docs.go","name":"GenMarkdownTreeCustom"}}
+  ],
+  "ripgrep": [
+    {"kind":"function call","from":{"file":"crates/core/search.rs"},"to":{"name":"search_path"},"site":{"ref":"searcher.search_path"}}
+  ],
+  "click": [
+    {"kind":"import","from":{"file":"src/click/core.py"},"to":{"file":"src/click/types.py"}},
+    {"kind":"inherits","from":{"name":"Group"},"to":{"name":"MultiCommand"}},
+    {"kind":"inherits","from":{"name":"MultiCommand"},"to":{"name":"Command"}}
+  ],
+  "fmt": [
+    {"kind":"include","from":{"file":"include/fmt/format.h"},"to":{"file":"include/fmt/base.h"}},
+    {"kind":"inherits","from":{"file":"include/fmt/format.h","name":"basic_memory_buffer"},"to":{"file":"include/fmt/base.h","name":"detail::buffer"}}
+  ],
+  "libuv": [
+    {"kind":"function call","from":{"file":"src/unix/core.c","name":"uv_run"},"to":{"file":"src/timer.c","name":"uv__run_timers"},"site":{"ref":"uv__run_timers"}}
+  ],
+  "opencv": [
+    {"kind":"include","from":{"file":"modules/imgproc/src/filter.dispatch.cpp"},"to":{"file":"modules/core/include/opencv2/core/utils/logger.hpp"}},
+    {"kind":"include","from":{"file":"modules/imgproc/src/precomp.hpp"},"to":{"file":"modules/imgproc/include/opencv2/imgproc.hpp"}},
+    {"kind":"include","from":{"file":"modules/core/include/opencv2/core.hpp"},"to":{"file":"modules/core/include/opencv2/core/mat.hpp"}},
+    {"kind":"inherits","from":{"name":"cv::Mat_"},"to":{"name":"cv::Mat"}}
+  ],
+  "django": [
+    {"kind":"inherits","from":{"file":"django/db/models/fields/__init__.py","name":"IntegerField"},"to":{"file":"django/db/models/fields/__init__.py","name":"Field"}},
+    {"kind":"function call","from":{"file":"django/db/models/query.py"},"to":{"file":"django/db/models/query.py","name":"_chain"},"site":{"ref":"self._chain"}}
+  ]
+}

@@ -57,6 +57,110 @@ test('compilation database honors include order, per-file flags, and does not ru
   assert.ok(pairs.includes('src/a.cpp -> two/duplicate.h'));assert.ok(pairs.includes('src/a.cpp -> quote/local.h'));assert.ok(pairs.includes('src/b.cpp -> one/duplicate.h'));
   assert.equal(m.meta.dependencies.compilationDatabase,'compile_commands.json');assert.equal(m.meta.dependencies.ambiguous,0);await assert.rejects(fs.stat(path.join(root,'SHOULD_NOT_EXIST')));
 });
+test('translation-unit include flags follow headers and quoted and angle directives remain distinct',async()=>{
+  const m=model([
+    ['src/main.cpp','#include "bridge.hpp"\n#include "choice.hpp"\n#include <choice.hpp>'],
+    ['src/bridge.hpp','#include <detail/item.hpp>'],['src/choice.hpp','struct Local {};'],
+    ['sdk/choice.hpp','struct Sdk {};'],['sdk/detail/item.hpp','struct Item {};'],
+    ['other/detail/item.hpp','struct Other {};'],
+  ],{compilation:{commands:[{file:'src/main.cpp',dirs:['sdk'],quoteDirs:[]}]}});
+  await validate(m);
+  const includes=m.roads.filter(r=>r.kind==='include');
+  assert.equal(includes.length,4);
+  assert.ok(includes.some(r=>r.a==='src/bridge.hpp::module'&&r.b==='sdk/detail/item.hpp::module'));
+  assert.ok(includes.some(r=>r.b==='src/choice.hpp::module'&&r.evidence[0].line===2));
+  assert.ok(includes.some(r=>r.b==='sdk/choice.hpp::module'&&r.evidence[0].line===3));
+});
+test('C++ class relationships and cross-file calls retain scope and call sites',async()=>{
+  const m=model([
+    ['include/api.hpp',`namespace api {
+template<class T> struct Base {};
+class Worker : public Base<int> { Base<int> base; public: void run(); };
+void helper(int); void helper(double);
+}`],
+    ['src/api.cpp','#include <api.hpp>\nnamespace api { void helper(int value) {} void helper(double value) {} void Worker::run() { helper(1); } }'],
+    ['src/main.cpp','#include <api.hpp>\nvoid main_call(api::Worker& worker) { worker.run(); }'],
+    ['other/same.hpp','namespace other { class Base {}; }'],
+  ]);
+  await validate(m);
+  const worker=m.buildings.find(b=>b.name==='api::Worker');
+  const base=m.buildings.find(b=>b.name==='api::Base');
+  assert.deepEqual(m.roads.filter(r=>r.a===worker.id).map(r=>[r.kind,r.b]),[['inherits',base.id],['uses',base.id]]);
+  const run=worker.members.find(member=>member.name==='run');
+  assert.equal(run.definition.building,'src/api.cpp::module');
+  const {callIndex,relationshipView}=await import('../src/relationships.js');
+  const caller=callIndex(m).to(run.definition);
+  assert.equal(caller.length,1);
+  assert.equal(caller[0].file,'src/main.cpp');assert.equal(caller[0].line,2);
+  assert.equal(callIndex(m).from(run.definition)[0].to,null,'same-arity overloads stay unresolved');
+  assert.ok(relationshipView(m,worker,'files').edges.every(edge=>edge.kind==='include'));
+  assert.ok(relationshipView(m,worker,'dependencies').edges.every(edge=>edge.kind!=='include'));
+});
+test('C calls honor declarations across files without resolving callbacks or file-local names globally',async()=>{
+  const m=model([
+    ['include/loop.h','void tick(void);'],
+    ['src/timer.c','#include "../include/loop.h"\nvoid tick(void){} static void internal(void){}'],
+    ['src/loop.c','#include "../include/loop.h"\nvoid run(void (*callback)(void)){ tick(); callback(); internal(); }'],
+  ]);
+  await validate(m);
+  const calls=m.calls.filter(call=>call.file==='src/loop.c');
+  assert.deepEqual(calls.map(call=>[call.ref,call.to?.building]),[['tick','src/timer.c::module'],['callback',undefined],['internal',undefined]]);
+  const excluded=model([['include/loop.h','void tick(void);'],['src/loop.c','#include "../include/loop.h"\nvoid tick(void){} void run(void){tick();}']],
+    {exclusions:[{kind:'symbol',value:'src/loop.c::module'}]});
+  await validate(excluded);assert.equal(excluded.calls.length,0);
+});
+test('Go, Python and Rust follow local modules to types, functions and call evidence',async t=>{
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'codecity-language-graphs-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  for(const [file,text] of [
+    ['go.mod','module example.com/cobra\ngo 1.22\n'],
+    ['crates/searcher/Cargo.toml','[package]\nname = "grep-searcher"\nversion = "0.1.0"\n'],
+    ['command.go','package cobra\ntype Command struct {}\nfunc Help() {}'],
+    ['doc/docs.go','package doc\nimport cb "example.com/cobra"\ntype Item struct { C *cb.Command }\nfunc Docs() { cb.Help() }'],
+    ['src/click/types.py','class Base: pass\ndef convert(): pass'],
+    ['src/click/core.py','from .types import Base as Parent, convert\nclass Command(Parent):\n def run(self):\n  self.check()\n def check(self):\n  convert()'],
+    ['crates/searcher/src/lib.rs','mod engine;\npub use engine::Searcher;'],
+    ['crates/searcher/src/engine.rs','pub struct Searcher {}\nimpl Searcher { pub fn path(&self) {} }'],
+    ['app/src/main.rs','use grep_searcher::{self, Searcher as S};\nfn main(searcher: &mut S) { searcher.path(); }'],
+  ]){
+    const full=path.join(root,file);await fs.mkdir(path.dirname(full),{recursive:true});await fs.writeFile(full,text);
+  }
+  const m=await scan(root);
+  await validate(m);
+  for(const [ref,destination] of [['cb.Help','command.go::module'],['self.check','src/click/core.py::class:Command'],
+    ['convert','src/click/types.py::module'],['searcher.path','crates/searcher/src/engine.rs::class:Searcher']]) {
+    assert.equal(m.calls.find(call=>call.ref===ref)?.to?.building,destination,ref);
+  }
+  assert.ok(m.roads.some(r=>r.kind==='uses'&&r.a==='doc/docs.go::class:Item'&&r.b==='command.go::class:Command'));
+  assert.ok(m.roads.some(r=>r.kind==='inherits'&&r.a==='src/click/core.py::class:Command'&&r.b==='src/click/types.py::class:Base'));
+  const grouped=(await import('../src/relationships.js')).relationshipView(m,m.buildings.find(b=>b.id==='doc/docs.go::module'),'dependencies',true);
+  assert.ok(grouped.nodes.get('district:.').choices.has('command.go::class:Command'));
+});
+test('viewer delivers function call evidence on demand and rejects an obsolete scan key',async t=>{
+  const {Readable}=require('node:stream');
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'codecity-calls-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  await fs.writeFile(path.join(root,'worker.hpp'),'struct Worker { void run(); };');
+  await fs.writeFile(path.join(root,'worker.cpp'),'#include "worker.hpp"\nvoid helper() {}\nvoid Worker::run() { helper(); }\nvoid start(Worker& worker) { worker.run(); }');
+  const {server,ready}=require('../server/app.cjs').createApp({root,stateFile:path.join(root,'recent.json')});
+  await ready;
+  const send=(url,body,token)=>new Promise((resolve,reject)=>{
+    const req=Readable.from(body==null?[]:[Buffer.from(JSON.stringify(body))]);
+    Object.assign(req,{url,method:body==null?'GET':'POST',headers:{host:'127.0.0.1','x-codecity-token':token}});
+    const response={writeHead(status){this.status=status;},end(text){resolve({status:this.status,data:JSON.parse(text)});}};
+    server.listeners('request')[0](req,response).catch(reject);
+  });
+  const {data:session}=await send('/api/session');
+  const {data:view}=await send('/city.json');await validate(view);
+  assert.equal(view.calls,undefined);
+  const body={key:view.meta.functionCallKey,building:'worker.hpp::class:Worker',member:0};
+  assert.equal((await send('/api/function/calls',body)).status,403);
+  const {status,data}=await send('/api/function/calls',body,session.token);
+  assert.equal(status,200);
+  assert.deepEqual(data.callers.map(call=>[call.ref,call.line]),[['worker.run',4]]);
+  assert.deepEqual(data.callees.map(call=>[call.ref,call.line]),[['helper',3]]);
+  assert.equal((await send('/api/function/calls',{...body,member:99},session.token)).status,400);
+  assert.equal((await send('/api/project/close',{},session.token)).status,200);
+  assert.equal((await send('/api/function/calls',body,session.token)).status,409);
+});
 test('exclusions remove files/folders/symbols and dangling connections; globs include nested paths',async()=>{
   const files=[['src/a.ts',"import {B} from './b'; export class A {run(){new B();}} export class Kept {}"],['src/b.ts','export class B {}'],['tests/a.ts','export class Test {}'],['src/nested/tests/a.ts','export class Nested {}']];
   const m=model(files,{exclusions:[{kind:'symbol',value:'src/a.ts::class:A'},{kind:'pattern',value:'**/tests/**'}]});await validate(m);

@@ -34,6 +34,16 @@ export function validateModel(model) {
     if (!r || !ids.has(r.a) || !ids.has(r.b) || !Number.isFinite(r.weight) || r.weight <= 0) fail('invalid road');
     if(r.kind!=null&&typeof r.kind!=='string')fail('invalid edge kind');
   }
+  const byId = new Map(model.buildings.map(b => [b.id, b]));
+  const method = endpoint => endpoint && Number.isInteger(endpoint.member) &&
+    byId.get(endpoint.building)?.members?.[endpoint.member]?.kind === 'method';
+  if (model.calls != null && (!Array.isArray(model.calls) || model.calls.some(call =>
+    !call || !method(call.from) || (call.to !== null && !method(call.to)) || typeof call.ref !== 'string' ||
+    call.file !== byId.get(call.from.building).file || !Number.isInteger(call.line) || call.line < 1 ||
+    !Number.isInteger(call.column) || call.column < 1))) fail('invalid function calls');
+  for (const building of model.buildings) for (const member of building.members || []) {
+    if (member.definition != null && (member.kind !== 'method' || !method(member.definition))) fail('invalid function definition');
+  }
   const history = model.meta.history;
   if (history && (!Array.isArray(history.frames) || history.frames.some((f) =>
     !f || typeof f.hash !== 'string' || !Number.isFinite(f.t) || !Number.isFinite(f.total) || !f.files || typeof f.files !== 'object' ||

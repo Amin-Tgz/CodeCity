@@ -65,7 +65,14 @@ function createApp({root=null,stateFile=path.join(os.homedir(),'.codecity','rece
   let model=emptyModel(),recent=[],busy=false,exclusionsByRoot={};
   const exclusionsFile=stateFile+'.exclusions.json';
   const snapshots=new Map();
+  const callKeys=new WeakMap();
   const pendingSnapshots=new Map();let projectEpoch=0;
+  function viewerModel(source) {
+    if(!Array.isArray(source.calls))return source;
+    if(!callKeys.has(source))callKeys.set(source,crypto.randomUUID());
+    const {calls,...view}=source;
+    return {...view,meta:{...view.meta,functionCallKey:callKeys.get(source)}};
+  }
   let profile=DEFAULT_PROFILE;
   const ready=(async()=>{
     try {profile=validateProfile(JSON.parse(await fs.readFile(profileFile,'utf8')));}catch{}
@@ -90,7 +97,7 @@ function createApp({root=null,stateFile=path.join(os.homedir(),'.codecity','rece
       if(url.pathname==='/city.json'){await ready.catch(()=>{});if(initialError)throw initialError;}
       if(url.pathname.startsWith('/api/')) await ready.catch(()=>{});
       if(url.pathname==='/api/session'&&req.method==='GET') return json(200,{token,root:model.meta.root,recent,canReveal:true});
-      if(url.pathname==='/city.json'&&req.method==='GET') return json(200,model);
+      if(url.pathname==='/city.json'&&req.method==='GET') return json(200,viewerModel(model));
       if(url.pathname.startsWith('/api/')) {
         if(req.headers['x-codecity-token']!==token) return json(403,{error:'Refresh CodeCity to reconnect.'});
         if(url.pathname==='/api/profile'&&req.method==='GET') return json(200,{profile});
@@ -123,7 +130,19 @@ function createApp({root=null,stateFile=path.join(os.homedir(),'.codecity','rece
             if(epoch!==projectEpoch)return json(409,{error:'The open project changed. Select the commit again.'});
             if(snapshots.size>=3)snapshots.delete(snapshots.keys().next().value);snapshots.set(body.hash,snapshot);
           }
-          return json(200,{model:snapshots.get(body.hash)});
+          return json(200,{model:viewerModel(snapshots.get(body.hash))});
+        }
+        if(url.pathname==='/api/function/calls') {
+          const source=[model,...snapshots.values()].find(candidate=>callKeys.get(candidate)===body.key && typeof body.key==='string');
+          if(!source)return json(409,{error:'This scan changed. Refresh CodeCity and select the function again.'});
+          const building=source.buildings.find(candidate=>candidate.id===body.building);
+          const member=Number.isInteger(body.member)?building?.members?.[body.member]:null;
+          if(member?.kind!=='method')return json(400,{error:'Choose a function in this scan.'});
+          const endpoint=member.definition||{building:building.id,member:body.member};
+          const matches=other=>other?.building===endpoint.building&&other.member===endpoint.member;
+          const callers=[],callees=[];
+          for(const call of source.calls){if(matches(call.from))callees.push(call);if(matches(call.to))callers.push(call);}
+          return json(200,{callers,callees});
         }
         if(url.pathname==='/api/source') {
           const building=model.buildings.find(b=>b.id===body.id);
@@ -144,13 +163,13 @@ function createApp({root=null,stateFile=path.join(os.homedir(),'.codecity','rece
           if(busy) return json(409,{error:'A project is already being scanned. Please wait.'});
           if(typeof body.path!=='string'||!body.path.trim()) return json(400,{error:'Choose a project folder.'});
           busy=true;
-          try {const project=await fs.realpath(path.resolve(body.path.trim()));const rules=validateRules([...(exclusionsByRoot[project]||[]),...validateRules(body.exclusions,{allowRoot:false})]);const next=await runAnalysis('scan',project,undefined,{exclusions:rules});model=next;initialError=null;projectEpoch++;snapshots.clear();exclusionsByRoot[project]=rules;await saveExclusions();recent=[model.meta.root,...recent.filter(p=>p!==model.meta.root)].slice(0,10);await saveRecent();return json(200,{model,recent});}finally{busy=false;}
+          try {const project=await fs.realpath(path.resolve(body.path.trim()));const rules=validateRules([...(exclusionsByRoot[project]||[]),...validateRules(body.exclusions,{allowRoot:false})]);const next=await runAnalysis('scan',project,undefined,{exclusions:rules});model=next;initialError=null;projectEpoch++;snapshots.clear();exclusionsByRoot[project]=rules;await saveExclusions();recent=[model.meta.root,...recent.filter(p=>p!==model.meta.root)].slice(0,10);await saveRecent();return json(200,{model:viewerModel(model),recent});}finally{busy=false;}
         }
         if(url.pathname==='/api/project/exclusions') {
           if(busy)return json(409,{error:'Please wait for the scan.'});
           if(!model.meta.root||body.root!==model.meta.root)return json(409,{error:'The open project changed. Open exclusions again.'});
           const rules=validateRules(body.rules,{allowRoot:false}),project=model.meta.root;busy=true;
-          try{const next=await runAnalysis('scan',project,undefined,{exclusions:rules});model=next;exclusionsByRoot[project]=rules;projectEpoch++;snapshots.clear();await saveExclusions();return json(200,{model});}finally{busy=false;}
+          try{const next=await runAnalysis('scan',project,undefined,{exclusions:rules});model=next;exclusionsByRoot[project]=rules;projectEpoch++;snapshots.clear();await saveExclusions();return json(200,{model:viewerModel(model)});}finally{busy=false;}
         }
         if(url.pathname==='/api/project/close') {if(busy) return json(409,{error:'Please wait for the scan.'});model=emptyModel();initialError=null;projectEpoch++;snapshots.clear();return json(200,{model});}
         if(url.pathname==='/api/reveal-project') {

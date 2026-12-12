@@ -3,6 +3,8 @@ import {excludePart} from './exclusions.js';
 import {editorLink,graphIndex} from './investigation.js';
 import {t} from './i18n.js';
 import {drawRelationshipDiagram} from './relationship-diagram.js';
+import {drawFunctionCalls} from './function-calls.js';
+import {relationshipIndex} from './relationships.js';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
 export function attachInspector(host,b,{city,onSelect=()=>{}}={}) {
   const graph=city.graph||(city.graph=graphIndex(city.model));
@@ -40,6 +42,14 @@ export function attachInspector(host,b,{city,onSelect=()=>{}}={}) {
   crumbSection.append(crumbTitle,crumbHint,crumb);
   host.prepend(crumbSection);
   drawRelationshipDiagram(host,b,city,onSelect);
+  if(city.model.meta.schemaVersion>=3&&b.kind==='module') {
+    const classes=relationshipIndex(city.model).files.get(b.file).filter(candidate=>candidate.kind==='class');
+    if(classes.length){
+      const list=el('details');list.append(el('summary',t('Types in this module ({n})',{n:classes.length})));
+      for(const type of classes){const button=el('button',type.name,'member-row');button.type='button';button.onclick=()=>onSelect(type);list.append(button);}
+      host.querySelector('.relationship-diagram')?.after(list);
+    }
+  }
   if(city.model.meta.source==='scan'&&!city.model.meta.commit&&!city.model.meta.comparisonSources) {
     const actions=el('div',null,'query-actions'),button=el('button',t('Exclude this building'),'mini-btn'),error=el('p','','muted-note');error.setAttribute('role','alert');
     button.onclick=async()=>{button.disabled=true;error.textContent='';try{await excludePart({kind:'symbol',value:b.id});}catch(err){error.textContent=err.message;}finally{button.disabled=false;}};
@@ -70,10 +80,10 @@ export function attachInspector(host,b,{city,onSelect=()=>{}}={}) {
   editorSelect.onchange=()=>{try{localStorage.setItem('codecity.editor_choice',editorSelect.value);}catch{}};
   const editorStatus=el('p','','muted-note');
   editorStatus.id='details-editor-status';
-  const doOpen=async(lineNum)=>{
+  const doOpen=async(lineNum,file=b.file)=>{
     openEditorBtn.disabled=true;editorStatus.textContent=t('Opening in editor…');
     try{
-      await request('editor/open',{file:b.file,line:lineNum||b.start_line||1,editor:editorSelect.value});
+      await request('editor/open',{file,line:lineNum||b.start_line||1,editor:editorSelect.value});
       editorStatus.textContent=t('Opened in editor.');
     }catch(err){
       editorStatus.textContent=err.message;
@@ -82,10 +92,25 @@ export function attachInspector(host,b,{city,onSelect=()=>{}}={}) {
     }
   };
   openEditorBtn.onclick=()=>doOpen(b.start_line);
-  host.querySelectorAll('.member-row').forEach(button=>button.addEventListener('click',()=>{
+  const callPanel=el('section',null,'function-calls');callPanel.hidden=true;callPanel.setAttribute('aria-live','polite');
+  host.querySelector('.member-list')?.after(callPanel);
+  const model=city.model,key=model.meta.functionCallKey;
+  const callSupport=b.comparison_status!=='removed'&&model.meta.analysis?.callLanguages?.includes(b.language)&&(key||Array.isArray(model.calls));
+  let callRequest=0;
+  host.querySelectorAll('.member-list .member-row').forEach(button=>button.addEventListener('click',async()=>{
+    const sequence=++callRequest;
     const mi=Number(button.dataset.mi);
     const m=b.members?.[mi];
-    if(m?.line)doOpen(m.line);
+    if(callSupport&&m?.kind==='method'){
+      callPanel.hidden=false;
+      callPanel.textContent=t('Loading calls.');
+      try{
+        const rows=key?await request('function/calls',{key,building:b.id,member:mi}):null;
+        if(sequence===callRequest&&callPanel.isConnected)drawFunctionCalls(callPanel,model,b,mi,doOpen,rows);
+      }catch(error){if(sequence===callRequest&&callPanel.isConnected)callPanel.textContent=error.message;}
+    }else{
+      callPanel.hidden=true;if(m?.line)doOpen(m.line);
+    }
   }));
   editorSection.append(openEditorBtn,editorSelect,editorStatus);
   host.append(editorSection);

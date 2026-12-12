@@ -12,7 +12,7 @@ function pump() {
 }
 function executeAnalysis(task,root,hash,options) {
   const read=name=>sea.isSea()?Buffer.from(sea.getAsset('server/'+name)):fs.readFileSync(path.join(__dirname,name));
-  const grammars={};for(const name of ['tree-sitter','tree-sitter-python','tree-sitter-java','tree-sitter-c_sharp','tree-sitter-go','tree-sitter-c','tree-sitter-cpp'])grammars[name+'.wasm']=read('grammars/'+name+'.wasm');
+  const grammars={};for(const name of ['tree-sitter',...Object.values(require('./language-parsers.cjs').grammars).map(grammar=>`tree-sitter-${grammar}`)])grammars[name+'.wasm']=read('grammars/'+name+'.wasm');
   return new Promise((resolve,reject)=>{
     const worker=new Worker(read('analysis-worker.cjs').toString(),{eval:true,workerData:{task,root,hash,options,grammars},resourceLimits:{maxOldGenerationSizeMb:768}});
     const timer=setTimeout(()=>{worker.terminate();reject(Error('Project analysis exceeded the two-minute limit.'));},120000);

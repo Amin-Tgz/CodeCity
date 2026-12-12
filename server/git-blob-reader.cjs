@@ -1,5 +1,6 @@
 const {spawn}=require('node:child_process');
 const scanner=require('./scanner.cjs');
+const {isModuleManifest}=require('./module-paths.cjs');
 
 // Parse one cat-file response at a time. Binary assets never accumulate in RAM.
 function readSourceBlobs(root,args,entries,{maxSourceBytes=128*1024*1024,maxReadBytes=256*1024*1024}={}) {
@@ -34,7 +35,7 @@ function readSourceBlobs(root,args,entries,{maxSourceBytes=128*1024*1024,maxRead
           pending=pending.subarray(1);parts=[];remaining=null;
           if(buffer.includes(0))continue;
           const text=buffer.toString('utf8');
-          if(!scanner.isSource(entry.file,text))continue;
+          if(!scanner.isSource(entry.file,text)&&!isModuleManifest(entry.file))continue;
           sourceBytes+=buffer.length;
           if(sourceBytes>maxSourceBytes)throw Error('Historical source exceeds the 128 MB snapshot limit.');
           files.push({file:entry.file,text});

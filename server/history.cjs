@@ -52,6 +52,7 @@ function renameMap(log) {
 async function readSnapshot(root,hash,{run=execute,exclusions=[]}={}) {
   if(!/^[a-f0-9]{40,64}$/.test(hash))throw Error('Invalid commit.');
   const scanner=require('./scanner.cjs');await require('./language-parsers.cjs').initialize();
+  const {isModuleManifest,parseModuleManifests}=require('./module-paths.cjs');
   const options={cwd:root,encoding:'utf8',timeout:30000,maxBuffer:64*1024*1024,windowsHide:true};
   const args=['-c',`safe.directory=${root.replaceAll('\\','/')}`,'-c','core.quotepath=false','--no-pager'];
   const prefix=(await run('git',[...args,'rev-parse','--show-prefix'],options)).stdout.trim();
@@ -64,17 +65,22 @@ async function readSnapshot(root,hash,{run=execute,exclusions=[]}={}) {
     const m=row.match(/^(100644|100755) blob ([a-f0-9]+)\s+(\d+)\t(.+)$/s);if(!m)continue;
     const file=m[4].slice(prefix.length);if(file.split('/').some(p=>scanner.SKIP.has(p)||p.startsWith('.')))continue;
     // Match the scanner's size limit and skip files it rejects regardless of content.
-    if(Number(m[3])>scanner.MAX_BYTES||!scanner.isSource(file,'class Candidate'))continue;
+    const manifest=isModuleManifest(file);
+    if(Number(m[3])>(manifest?256_000:scanner.MAX_BYTES)||(!manifest&&!scanner.isSource(file,'class Candidate')))continue;
     if(exclude.file(file)||exclude.file(canonical.get(file)||file))continue;
     entries.push({file,oid:m[2]});
   }
   if(entries.length>20000)throw Error('Historical tree exceeds the 20,000-file snapshot limit.');
-  const files=await require('./git-blob-reader.cjs').readSourceBlobs(root,args,entries);
-  const model=scanner.modelFromFiles(files,root,{exclusions,canonicalFiles:canonical});
+  const blobs=await require('./git-blob-reader.cjs').readSourceBlobs(root,args,entries);
+  const files=blobs.filter(f=>!isModuleManifest(f.file));
+  const model=scanner.modelFromFiles(files,root,{exclusions,canonicalFiles:canonical,manifests:parseModuleManifests(blobs.filter(f=>isModuleManifest(f.file)))});
   // Follow detected Git renames forward to HEAD, retaining commit-local paths for previews.
   const ids=new Map();
   for(const b of model.buildings){const file=canonical.get(b.file)||b.file;const id=file+b.id.slice(b.file.length);ids.set(b.id,id);b.id=id;b.canonical_file=file;}
   for(const r of model.roads){r.a=ids.get(r.a);r.b=ids.get(r.b);}
+  const remap=endpoint=>({...endpoint,building:ids.get(endpoint.building)});
+  for(const call of model.calls){call.from=remap(call.from);if(call.to)call.to=remap(call.to);}
+  for(const building of model.buildings)for(const member of building.members)if(member.definition)member.definition=remap(member.definition);
   Object.assign(model.meta,{commit:hash,historyMode:'structural',identity:'Git-detected file renames + qualified declaration names; symbol renames are additions/removals.'});
   model.meta.snapshotSources=Object.fromEntries(files.map(f=>[f.file,f.text]));
   return model;

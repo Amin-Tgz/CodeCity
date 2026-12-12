@@ -21,6 +21,8 @@ test('Playwright E2E: complete verification of new features and fixes', async (t
     path.join(projectDir, 'src', 'utils', 'helper.ts'),
     'export function helper() { return 42; }\n'
   );
+  await fs.writeFile(path.join(projectDir, 'src', 'worker.hpp'), 'struct Base {};\nstruct Worker : Base { void run(); };\n');
+  await fs.writeFile(path.join(projectDir, 'src', 'worker.cpp'), '#include "worker.hpp"\nvoid helper() {}\nvoid Worker::run() { helper(); }\nvoid start(Worker& worker) { worker.run(); }\n');
 
   const revealed = [];
   const stateFile = path.join(tempDir, 'recent.json');
@@ -28,7 +30,8 @@ test('Playwright E2E: complete verification of new features and fixes', async (t
     stateFile,
     reveal: async (...args) => {
       revealed.push(args);
-    }
+    },
+    editorLaunch: async () => {},
   });
   await ready;
 
@@ -137,6 +140,24 @@ test('Playwright E2E: complete verification of new features and fixes', async (t
   // 10. Verify Dependency Map
   const depMapSvg = page.locator('.relationship-diagram svg');
   assert.ok(await depMapSvg.isVisible(), 'Dependency map SVG must be visible');
+
+  await page.locator('#list-btn').click();
+  await page.locator('.list-row').getByText('Worker', { exact: true }).click();
+  await page.locator('#list-close').click();
+  const graph = page.locator('.relationship-diagram');
+  await graph.getByRole('button', { name: 'Include graph', exact: true }).click();
+  assert.equal(await graph.getByRole('button', { name: 'Include graph', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await graph.locator('[data-building="src/worker.cpp::module"]').count(), 1);
+  await graph.getByRole('button', { name: 'Dependency graph', exact: true }).click();
+  assert.equal(await graph.locator('[data-building="src/worker.hpp::class:Base"]').count(), 1);
+  await details.locator('.member-list .member-row').filter({ hasText: 'run' }).click();
+  const calls = details.locator('.function-calls');
+  await calls.getByText('Callers (1)', { exact: true }).waitFor({ state: 'visible' });
+  assert.ok(await calls.getByText('Callees (1)', { exact: true }).isVisible());
+  const editorRequest = page.waitForRequest(request => request.url().endsWith('/api/editor/open'));
+  await calls.getByRole('button', { name: 'src/worker.cpp:4', exact: true }).click();
+  const { file, line } = (await editorRequest).postDataJSON();
+  assert.deepEqual({ file, line }, { file: 'src/worker.cpp', line: 4 });
 
   // 11. Verify Help dialog with Emojis, Diagram and Navigation grid
   await page.locator('#details-close').click();

@@ -46,7 +46,7 @@ export function initTimeline(history,city,{status,onPlaying=()=>{},onModelChange
     const ds=new Map([...snapshot.districts,...current.districts].map(d=>[d.id,d]));
     const roads=[...current.roads],keys=new Set(roads.map(r=>r.a+'\0'+r.b+'\0'+r.kind));
     for(const r of snapshot.roads)if(!keys.has(r.a+'\0'+r.b+'\0'+r.kind))roads.push({...r,historical:true});
-    const combined={meta:{...current.meta,comparisonCommit:snapshot.meta.commit,comparisonSources:snapshot.meta.snapshotSources,totals:{...current.meta.totals,buildings:buildings.length,districts:ds.size,roads:roads.length}},buildings,districts:[...ds.values()],roads};
+    const combined={meta:{...current.meta,comparisonCommit:snapshot.meta.commit,comparisonSources:snapshot.meta.snapshotSources,totals:{...current.meta.totals,buildings:buildings.length,districts:ds.size,roads:roads.length}},buildings,districts:[...ds.values()],roads,calls:current.calls};
     city.setStructuralModel(combined,current);city.applyDiff(diff.base);onModelChanged(combined);
     label.textContent=t('Against {hash}: {added} added · {changed} changed · {removed} removed (green ghosts)',{hash:snapshot.meta.commit.slice(0,7),...diff.stats});
   };
