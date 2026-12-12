@@ -131,7 +131,12 @@ $fixture = 'tests/fixtures/doxygen-comparison'
 $report = 'output/research/doxygen-codecity.json'
 npm run audit:project -- $fixture $report doxygen-comparison
 Push-Location $fixture
-try { doxygen Doxyfile } finally { Pop-Location }
+try {
+    New-Item -ItemType Directory -Force -Path 'output/builtin' | Out-Null
+    doxygen Doxyfile
+} finally {
+    Pop-Location
+}
 python scripts/audit-doxygen.py "$fixture/output/builtin/xml" $report
 ```
 
@@ -140,6 +145,7 @@ Ninja available and run these commands inside the fixture directory.
 
 ```powershell
 cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+New-Item -ItemType Directory -Force -Path 'output/clang' | Out-Null
 doxygen Doxyfile.clang
 ```
 
@@ -151,7 +157,32 @@ source before counting it as a call. Doxygen's `<references>` can represent
 use of an entity and carries no proof of an exact invocation site. See
 [reference options](https://www.doxygen.nl/manual/config.html#cfg_references_relation).
 
-The CodeCity side and the XML reader were exercised locally. The reader used a
-synthetic XML sample. A live Doxygen result remains pending because an
-executable was unavailable in the test environment. The comparison is a
-development tool. The app's analysis continues to run with its bundled parsers.
+### Results with Doxygen 1.18.0 on Windows x64
+
+The official portable build was verified against its published SHA-256. Both
+configurations ran with `AUDIT_FAST=1`. The compiler-assisted run used a
+compilation database with `clang++ -std=c++17` and the fixture include directory.
+
+| Labelled check | CodeCity | Built-in and Clang-assisted Doxygen |
+|---|---|---|
+| Direct includes for `control.hpp` and `fast.hpp` | Both found | Both found |
+| Inactive include for `slow.hpp` | Incorrectly included | Correctly absent |
+| `Worker` inherits from `Base` | Found | Found |
+| `entry` calls `Worker::run` and `Worker::run` calls `helper` | Both found | Both targets found as references |
+| `choose(7)` resolves to `choose(int)` | Unresolved | Correct reference target, confirmed on the source line |
+| `choose(7)` does not call `choose(double)` | No edge | No reference from `entry` |
+| `RUN_FAST()` invokes `audit::fast()` | Unresolved | No reference to `fast` from `entry` |
+| `&helper` in `entry` only takes the address | No call edge | A reference to `helper` appears on the address expression |
+
+With `XML_PROGRAMLISTING=YES`, both modes linked the `RUN_FAST` token to its
+macro definition and `helper` to its definition on the address-taking line.
+The source listings show token locations and still require source context
+to determine whether a reference is a call.
+
+A separate six-file OpenCV sample passed all four labelled checks in CodeCity
+and in the built-in Doxygen mode. The sample covered three includes and
+`cv::Mat_` inheriting from `cv::Mat`. These targeted checks do not estimate
+precision or recall for a full project.
+
+Doxygen remains an optional verification tool. This run supports prioritizing
+translation-unit preprocessing and typed call resolution for C/C++.
