@@ -12,7 +12,7 @@ export function initTimeline(history,city,{status,onPlaying=()=>{},onModelChange
     note.textContent=t(status==='no-git'?'Install Git to play project history.':status==='unavailable'?'Git history could not be read.':'No Git commits for this folder.');host.append(note);onPlaying(false);return;
   }
   quick.hidden=false;
-  const finalFiles=frames.at(-1).files,current=city.model;
+  const finalFiles=frames.at(-1).files,current=city.sourceModel;
   let sequence=0,disposed=false,snapshot=null,waiting=false;
   host.innerHTML='<button id="tl-play" class="mini-btn" title="play history">▶</button><input id="tl-range" aria-label="history snapshot" type="range" min="0"/><div id="tl-label" class="tl-label" role="status"></div>';
   const mode=document.createElement('select');mode.id='history-mode';mode.setAttribute('aria-label','History accuracy');mode.append(new Option('Approximate growth','approximate'),new Option('Commit structure','structural'));host.prepend(mode);
@@ -25,12 +25,12 @@ export function initTimeline(history,city,{status,onPlaying=()=>{},onModelChange
     if(mode.value==='structural'&&i<frames.length) {
       waiting=true;label.textContent=t('Reading commit structure…');const f=frames[i];
       return request('history/snapshot',{hash:f.hash}).then(data=>{
-        if(disposed||sequence!==seq)return;validateModel(data.model);snapshot=data.model;city.clearDiff();city.setStructuralModel(snapshot,current);onModelChanged(snapshot);compare.disabled=false;
-        label.textContent=t('Commit {hash} · {date} · {n} buildings · scales fixed to current model',{hash:f.hash.slice(0,7),date:new Date(f.t*1000).toISOString().slice(0,10),n:snapshot.buildings.length});
+        if(disposed||sequence!==seq)return;validateModel(data.model);snapshot=data.model;city.clearDiff();city.setStructuralModel(snapshot,current);onModelChanged();compare.disabled=false;
+        label.textContent=t('Commit {hash} · {date} · {n} buildings · scales fixed to current model',{hash:f.hash.slice(0,7),date:new Date(f.t*1000).toISOString().slice(0,10),n:city.model.buildings.length});
       }).catch(err=>{if(!disposed&&sequence===seq){label.textContent=err.message;stop();}}).finally(()=>{if(sequence===seq)waiting=false;});
     }
     waiting=false;
-    if(city.model!==current){city.clearDiff();city.setStructuralModel(current,current);onModelChanged(current);}
+    if(city.sourceModel!==current){city.clearDiff();city.setStructuralModel(current,current);onModelChanged();}
 
     if(i===frames.length){city.setHistoryFrame(null,finalFiles);label.textContent=t('Current model · includes uncommitted files');return;}
     const f=frames[i];city.setHistoryFrame(f,finalFiles);
@@ -47,7 +47,7 @@ export function initTimeline(history,city,{status,onPlaying=()=>{},onModelChange
     const roads=[...current.roads],keys=new Set(roads.map(r=>r.a+'\0'+r.b+'\0'+r.kind));
     for(const r of snapshot.roads)if(!keys.has(r.a+'\0'+r.b+'\0'+r.kind))roads.push({...r,historical:true});
     const combined={meta:{...current.meta,comparisonCommit:snapshot.meta.commit,comparisonSources:snapshot.meta.snapshotSources,totals:{...current.meta.totals,buildings:buildings.length,districts:ds.size,roads:roads.length}},buildings,districts:[...ds.values()],roads,calls:current.calls};
-    city.setStructuralModel(combined,current);city.applyDiff(diff.base);onModelChanged(combined);
+    city.setStructuralModel(combined,current);city.applyDiff(diff.base,snapshot);onModelChanged();
     label.textContent=t('Against {hash}: {added} added · {changed} changed · {removed} removed (green ghosts)',{hash:snapshot.meta.commit.slice(0,7),...diff.stats});
   };
   const toggle=()=>{

@@ -15,6 +15,7 @@ function colorFor(b, cKey, cMin, cMax) {
 import { facadeTextures, applyWindowUV } from './textures.js';
 import { StreetNetwork, STREET_Y } from './streets.js';
 import {relationshipNeighbors, relationshipRole} from './relationships.js';
+import {projectCityGraph} from './city-graph.js';
 
 const GROUND_SIZE = 260;
 const HOVER = new THREE.Color('#38bdf8');
@@ -29,8 +30,10 @@ const BODY_MARGIN = 0.5;
 const PLATFORM_STEP = 1.2;
 
 export class City {
-  constructor(model, scene, { onHover, asyncRouting=false } = {}) {
-    this.model = model;
+  constructor(model, scene, { onHover, asyncRouting=false, graphView='all' } = {}) {
+    this.sourceModel = model;
+    this.graphView = graphView;
+    this.model = projectCityGraph(model, graphView);
     this.asyncRouting=asyncRouting;
     this.scene = scene;
     this.onHover = onHover;
@@ -90,11 +93,33 @@ export class City {
     this.mapping=next;this.rebuild();
   }
 
-  setStructuralModel(model,reference=this.currentModel||this.model) {
-    this.currentModel=reference;this.scaleReference=reference;
-    this.layoutReference||=new Map(reference.buildings.map(b=>[b.id,b]));
-    for(const b of model.buildings)if(!this.layoutReference.has(b.id))this.layoutReference.set(b.id,b);
-    this.model=model;this.historyFrame=null;this.graph=null;this._computeDegrees();this.rebuild();
+  setStructuralModel(model,reference=this.currentModel||this.sourceModel) {
+    this.currentModel=reference;
+    this.sourceModel=model;
+    this.historyFrame=null;
+    this._refreshGraph();
+  }
+
+  setGraphView(view) {
+    if(this.graphView===view)return false;
+    this.graphView=view;
+    this.layoutReference=null;
+    this._refreshGraph();
+    return true;
+  }
+
+  _refreshGraph() {
+    this.model=projectCityGraph(this.sourceModel,this.graphView);
+    this.scaleReference=this.currentModel&&projectCityGraph(this.currentModel,this.graphView);
+    if(this.scaleReference) {
+      this.layoutReference||=new Map(this.scaleReference.buildings.map(b=>[b.id,b]));
+      for(const b of this.model.buildings)if(!this.layoutReference.has(b.id))this.layoutReference.set(b.id,b);
+    }
+    if(this.diffSource)this.diffBase=new Map(projectCityGraph(this.diffSource,this.graphView).buildings.map(b=>[b.id,b]));
+    this.graph=null;
+    this._computeDegrees();
+    this.rebuild();
+    this.setFocusBuilding(this.selected?.userData.buildingId);
   }
 
   setStreetMode(mode) {
@@ -439,14 +464,16 @@ export class City {
 
   // Compare mode: tint by LOC delta against a baseline model (red grew,
   // green shrank, grey unchanged, brighter green = new).
-  applyDiff(baseMap) {
+  applyDiff(baseMap, source=null) {
     this.diffActive = true;
-    this.diffBase = baseMap;
+    this.diffSource = source;
+    this.diffBase = source && this.graphView!=='all' ? new Map(projectCityGraph(source,this.graphView).buildings.map(b=>[b.id,b])) : baseMap;
     this._refreshAppearance();
   }
 
   clearDiff() {
     this.diffActive = false;
+    this.diffSource = null;
     this.diffBase = null;
     this._refreshAppearance();
   }

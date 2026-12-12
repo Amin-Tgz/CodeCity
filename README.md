@@ -42,7 +42,7 @@ from the Marketplace, or search for **CodeCity** in the Extensions view
 - Open mixed-language projects: JavaScript/TypeScript, Python, C/C++, Java, C#, Go, Rust, and more.
 - Map methods to height, attributes to footprint, and source lines to colour; customize and save defaults.
 - Explore members, dependencies, metric evidence, and source previews by selecting buildings.
-- Switch between file-level includes/imports and dependency relationships. In C, C++, Go, Python, and Rust, select a function to see callers, callees, and source locations.
+- Switch the entire 3D city between file-level includes/imports and class and module dependencies from the top bar. In C, C++, Go, Python, and Rust, select a function to see callers, callees, and source locations.
 - Play Git history, inspect past commit structures, and compare them with the current project.
 - Start in Simple mode; use Advanced for filters, investigations, and scan diagnostics.
 - Choose from eight interface languages, including Persian and Arabic with right-to-left layouts.

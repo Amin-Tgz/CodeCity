@@ -1,4 +1,9 @@
 export default {
+  '{n} files':['{n} archivos','{n} fichiers','{n} Dateien','{n} 个文件','{n} ファイル','{n} ملفات','{n} فایل'],
+  'Exclude this file':['Excluir este archivo','Exclure ce fichier','Diese Datei ausschließen','排除此文件','このファイルを除外','استبعاد هذا الملف','حذف این فایل از نما'],
+  'City graph':['Grafo de la ciudad','Graphe de la ville','Stadtgraph','城市关系图','都市グラフ','مخطط المدينة','گراف شهر'],
+  'Direct file includes and imports':['Inclusiones e importaciones directas','Inclusions et importations directes','Direkte Includes und Importe','文件的直接包含和导入','ファイルの直接インクルードとインポート','التضمينات والاستيرادات المباشرة للملفات','ارتباط مستقیم Include و Import میان فایل‌ها'],
+  'Dependencies between classes and modules':['Dependencias entre clases y módulos','Dépendances entre classes et modules','Abhängigkeiten zwischen Klassen und Modulen','类和模块之间的依赖','クラスとモジュール間の依存関係','الاعتماديات بين الأصناف والوحدات','وابستگی میان کلاس‌ها و ماژول‌ها'],
   'Include graph':['Grafo de inclusiones','Graphe des inclusions','Include-Graph','包含关系图','インクルードグラフ','مخطط التضمين','گراف Include'],
   'File graph':['Grafo de archivos','Graphe des fichiers','Dateigraph','文件关系图','ファイルグラフ','مخطط الملفات','گراف فایل‌ها'],
   'Dependency graph':['Grafo de dependencias','Graphe des dépendances','Abhängigkeitsgraph','依赖关系图','依存関係グラフ','مخطط الاعتماديات','گراف وابستگی‌ها'],

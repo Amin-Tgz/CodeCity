@@ -144,12 +144,32 @@ test('Playwright E2E: complete verification of new features and fixes', async (t
   await page.locator('#list-btn').click();
   await page.locator('.list-row').getByText('Worker', { exact: true }).click();
   await page.locator('#list-close').click();
-  const graph = page.locator('.relationship-diagram');
+  const graph = page.getByRole('group', {name:'City graph',exact:true});
+  const requests=[];
+  page.on('request', request=>{if(/\/city\.json$|\/api\/project\//.test(request.url()))requests.push(request.url());});
   await graph.getByRole('button', { name: 'Include graph', exact: true }).click();
   assert.equal(await graph.getByRole('button', { name: 'Include graph', exact: true }).getAttribute('aria-pressed'), 'true');
-  assert.equal(await graph.locator('[data-building="src/worker.cpp::module"]').count(), 1);
+  await page.waitForFunction(()=>window.__codecity.street._built);
+  assert.ok(await page.evaluate(()=>{
+    const city=window.__codecity;
+    return city.byBuilding.size===4&&[...city.byBuilding.values()].every(entry=>entry.building.kind==='file')&&
+      city.street.paths.some(p=>(p.edges||[p]).some(edge=>edge.a==='file:src/worker.cpp'&&edge.b==='file:src/worker.hpp'));
+  }),'File buildings and include streets must be in the actual 3D city');
+  assert.equal(await details.locator('.details-name').textContent(),'worker.hpp');
+  await page.locator('#list-btn').click();
+  assert.deepEqual((await page.locator('.lr-name').allTextContents()).sort(),['app.ts','helper.ts','worker.cpp','worker.hpp']);
+  await page.locator('#list-close').click();
   await graph.getByRole('button', { name: 'Dependency graph', exact: true }).click();
-  assert.equal(await graph.locator('[data-building="src/worker.hpp::class:Base"]').count(), 1);
+  await page.waitForFunction(()=>window.__codecity.street._built);
+  assert.ok(await page.evaluate(()=>{
+    const city=window.__codecity;
+    return city.byBuilding.has('src/worker.hpp::class:Worker')&&city.street.model.roads.every(edge=>edge.kind!=='include')&&
+      city.street.paths.some(p=>(p.edges||[p]).some(edge=>edge.a==='src/worker.hpp::class:Worker'&&edge.b==='src/worker.hpp::class:Base'));
+  }),'Class buildings and inheritance streets must return to the actual 3D city');
+  assert.deepEqual(requests,[],'Switching graphs must use the existing scan');
+  await page.locator('#list-btn').click();
+  await page.locator('.list-row').getByText('Worker', { exact: true }).click();
+  await page.locator('#list-close').click();
   await details.locator('.member-list .member-row').filter({ hasText: 'run' }).click();
   const calls = details.locator('.function-calls');
   await calls.getByText('Callers (1)', { exact: true }).waitFor({ state: 'visible' });

@@ -40,7 +40,8 @@ export function initExclusions(onModel,getSession,isWorking,setWorking) {
     if(isWorking())throw Error(t('Please wait for the scan.'));
     const root=getSession()?.root;
     if(!root||model?.meta.root!==root)throw Error(t('The open project changed. Open exclusions again.'));
-    if(rule.kind!=='symbol'||!model.buildings.some(b=>b.id===rule.value))throw Error(t('Select a building in the open project.'));
+    const selected=model.buildings.some(b=>(rule.kind==='symbol'&&b.id===rule.value)||(rule.kind==='file'&&b.file===rule.value));
+    if(!selected)throw Error(t('Select a building in the open project.'));
     const rules=(model.meta.exclusions?.rules||[]).map(r=>({...r}));
     if(!rules.some(r=>r.kind==='symbol'&&r.value===rule.value))rules.push(rule);
     setWorking(true);open.disabled=true;

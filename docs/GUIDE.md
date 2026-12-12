@@ -185,8 +185,9 @@ Blue indicates incoming dependencies, amber outgoing, and purple both directions
 A brief light pulse introduces the related buildings; paused animations and
 reduced motion disable it. The dependency map in the details panel has directed
 arrows and selectable nodes, with keyboard support and expandable neighbor lists.
-**Highlight related buildings** is the default. **Ground streets** adds local
-streets; **Off** disables city relationship highlighting and streets.
+**Ground streets** shows the active graph in the city. In Advanced mode,
+choose **Highlight related buildings** to show connections on selection or
+**Off** to turn off city relationship highlighting and streets.
 
 Building details have **copy path**, **Open in editor** (with VS Code, Cursor, or system default selection), and **Open in file manager** actions.
 The topbar also provides a dedicated **Open folder** button (`#open-project-folder`) to reveal the project root directory.
@@ -194,10 +195,12 @@ On Windows, Explorer selects the source file or opens the project folder without
 containing folder in the default file manager; on macOS, Finder reveals it.
 The dependency map supports expanding and collapsing connections with **Show more** and **Show less** controls.
 
-Select **Include graph** to follow direct C/C++ header dependencies. Other
-languages show a **File graph** for imports. **Dependency graph** shows typed
-relationships such as inheritance, type use, and resolved calls. Hover over an
-arrow for its type and direction. In the module view, select a neighboring
+Use **Include graph** and **Dependency graph** in the top bar to switch the
+entire city. Include graph shows one building per file with direct C/C++
+includes and other languages' file imports. Dependency graph shows classes and
+modules with inheritance, type use, imports, and resolved calls. Both views use
+the current scan. The building list and inspector follow the active view. Hover
+over an inspector arrow for its type and direction. In the module view, select a neighboring
 district to see the affected buildings, or choose **Show selected module** to
 focus on one module. **Types in this module** opens classes in the same file.
 
@@ -258,8 +261,9 @@ Git history loads automatically when Git is installed.
 Choose **Project → Exclusions…** to omit a folder, file, class/module, or path
 pattern. Type to search the available paths and declarations, add rules, then
 click **Apply exclusions**. This menu is available in Simple and Advanced.
-Selected building details offer only **Exclude this building**, which applies
-immediately and keeps other declarations in the same file visible. Remove
+In Dependency graph, **Exclude this building** applies immediately and keeps
+other declarations in the same file visible. In Include graph,
+**Exclude this file** applies to the whole file. Remove
 a rule and apply again to restore its buildings. Exclusions remove the relevant
 buildings and their edges without modifying project files. Rules are saved
 per project beside the recent-project settings, including across app restarts.

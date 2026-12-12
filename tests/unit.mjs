@@ -7,6 +7,7 @@ import {sharedConnections,directConnections,connectionWidth} from '../src/connec
 import inspectionMessages from '../src/inspection-strings.js';
 import relationshipMessages from '../src/relationship-strings.js';
 import {relationshipNeighbors,relationshipRole} from '../src/relationships.js';
+import {projectCityGraph} from '../src/city-graph.js';
 import {validateProfile} from '../server/profile.cjs';
 
 let passed = 0;
@@ -84,5 +85,26 @@ test('relationship interface messages cover every locale and preserve placeholde
     assert.equal(values.length,7,key);
     for(const value of values){assert.ok(value.length,key);assert.deepEqual([...value.matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),[...key.matchAll(/\{\w+\}/g)].map(m=>m[0]).sort(),key);}
   }
+});
+test('city graph modes change the buildings and route endpoints without modifying the scan',()=>{
+  const building=(id,file,kind,district)=>({id,file,kind,district,name:id,language:'cpp',loc:10,nom:1,noa:0,methods:1,attributes:0,functions:0,start_line:1,end_line:10});
+  const buildings=[building('cpp','src/worker.cpp','module','src'),building('header','inc/worker.hpp','module','inc'),
+    building('class','inc/worker.hpp','class','inc'),building('base','inc/base.hpp','class','inc')];
+  const source={buildings,districts:[{id:'.',name:'Project'},{id:'src',name:'src',parent:'.'},{id:'inc',name:'inc',parent:'.'}],
+    roads:[{a:'cpp',b:'header',kind:'include',weight:1,evidence:[{line:1}]},
+      {a:'cpp',b:'class',kind:'include',weight:2,evidence:[{line:2}]},
+      {a:'class',b:'base',kind:'inherits',weight:1},{a:'class',b:'cpp',kind:'call',weight:1}],
+    meta:{totals:{buildings:4,districts:3,roads:4,loc:30}}};
+  const files=validateModel(projectCityGraph(source,'files'));
+  assert.deepEqual(files.buildings.map(b=>b.id),['file:src/worker.cpp','file:inc/worker.hpp','file:inc/base.hpp']);
+  assert.deepEqual(files.roads,[{a:'file:src/worker.cpp',b:'file:inc/worker.hpp',kind:'include',weight:3,evidence:[{line:1},{line:2}]}]);
+  assert.equal(files.districts[0].subtree_buildings,3);
+  const dependencies=validateModel(projectCityGraph(source,'dependencies'));
+  assert.deepEqual(dependencies.buildings.map(b=>b.id),['cpp','header','class','base']);
+  assert.deepEqual(dependencies.roads.map(road=>road.kind),['inherits','call']);
+  assert.equal(dependencies.buildings.find(b=>b.id==='class').deps,2);
+  assert.equal(source.buildings[0].deps,undefined);
+  assert.equal(source.roads[0].weight,1);
+  assert.equal(projectCityGraph(source,'files'),files);
 });
 console.log(`${passed} frontend unit tests passed`);

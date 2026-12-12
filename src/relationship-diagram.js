@@ -3,28 +3,19 @@ import {relationshipNeighbors,relationshipView} from './relationships.js';
 
 export function drawRelationshipDiagram(host, building, city, onSelect) {
   const section=document.createElement('section');section.className='relationship-diagram';
-  const heading=document.createElement('h3');heading.textContent=t('Dependency map');section.append(heading);
+  const label=city.graphView==='files'?'Include graph':'Dependency map';
+  const heading=document.createElement('h3');heading.textContent=t(label);section.append(heading);
   const legend=document.createElement('p');legend.className='relationship-legend';
   for(const [role,label] of [['incoming','Incoming'],['outgoing','Outgoing'],['both','Both directions']]){
     const item=document.createElement('span');item.className=role;item.textContent=t(label);legend.append(item);
   }
   section.append(legend);
-  const modern=city.model.meta.schemaVersion>=3;
-  const views=document.createElement('div');views.className='query-actions relationship-views';
-  const viewButtons=new Map();
-  const fileLabel=['c','cpp'].includes(building.language)?'Include graph':'File graph';
-  let view=modern?(city.relationshipView||'dependencies'):'all',group=building.kind==='module';
-  if(modern){
-    for(const [key,label] of [['files',fileLabel],['dependencies','Dependency graph']]){
-      const button=document.createElement('button');button.type='button';button.className='mini-btn';button.textContent=t(label);
-      button.onclick=()=>{view=key;city.relationshipView=key;limit=6;draw();};
-      viewButtons.set(key,button);views.append(button);
-    }
-    section.append(views);
-  }
+  const view=city.graphView==='dependencies'?'dependencies':'all';
+  const groupable=view==='dependencies'&&building.kind==='module';
+  let group=groupable;
   const scope=document.createElement('button');scope.type='button';scope.className='mini-btn';
   scope.onclick=()=>{group=!group;limit=6;draw();};
-  if(modern&&building.kind==='module')section.append(scope);
+  if(groupable)section.append(scope);
   const note=document.createElement('p');note.className='muted-note';section.append(note);
   const canvas=document.createElement('div');section.append(canvas);
   const choices=document.createElement('div');section.append(choices);
@@ -37,10 +28,9 @@ export function drawRelationshipDiagram(host, building, city, onSelect) {
   const element=(tag,attrs={})=>{const n=document.createElementNS(ns,tag);for(const [key,value]of Object.entries(attrs))n.setAttribute(key,value);return n;};
   const draw=()=>{
     canvas.replaceChildren();choices.replaceChildren();
-    const grouped=modern&&view==='dependencies'&&group;
+    const grouped=group;
     const {focus,edges,nodes}=relationshipView(city.model,building,view,grouped);
-    for(const [key,button] of viewButtons)button.setAttribute('aria-pressed',String(key===view));
-    scope.hidden=view!=='dependencies';scope.textContent=t(grouped?'Show selected module':'Group by district');
+    scope.textContent=t(grouped?'Show selected module':'Group by district');
     const neighbors=relationshipNeighbors(edges,focus.id);
     const ordered=side=>[...neighbors].filter(([,edge])=>edge[side]).sort((a,b)=>b[1][side]-a[1][side]||a[0].localeCompare(b[0]));
     const incoming=ordered('incoming'),outgoing=ordered('outgoing');
@@ -48,7 +38,7 @@ export function drawRelationshipDiagram(host, building, city, onSelect) {
     selfNote.hidden=!self.length;selfNote.textContent=t('Self connections: {n}',{n:self.length});
     note.textContent=t(neighbors.size?'Select a node to explore its connections.':'No connection was identified in the project analysis. This does not prove independence.');
     const rows=Math.max(1,Math.min(limit,Math.max(incoming.length,outgoing.length))),height=rows*46+30,cy=height/2;
-    const svg=element('svg',{viewBox:`0 0 330 ${height}`,role:'group','aria-label':t('Dependency map'),dir:'ltr'});
+    const svg=element('svg',{viewBox:`0 0 330 ${height}`,role:'group','aria-label':t(label),dir:'ltr'});
     const defs=element('defs');
     for(const role of ['incoming','outgoing']){const marker=element('marker',{id:`dependency-arrow-${role}`,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:5,markerHeight:5,orient:'auto-start-reverse'});marker.append(element('path',{d:'M 0 0 L 10 5 L 0 10 z',class:role}));defs.append(marker);}
     svg.append(defs);

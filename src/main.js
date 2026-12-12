@@ -98,6 +98,9 @@ let cleanupA11y = () => {};
 let cleanupTimeline = () => {};
 let activeBuilding = null;
 let activeConnection = null;
+let graphView = 'dependencies';
+let streetPreference = null;
+const graphSwitch = document.getElementById('city-graph-switch');
 const pointer = new THREE.Vector2();
 let downPos = null;
 
@@ -130,6 +133,8 @@ function wireUI(model) {
     if (id && first) focusBuilding(first);
     else if (id) showDetails(null);
   });
+  if(city.filterId&&!model.districts.some(district=>district.id===city.filterId))city.applyFilter(null);
+  document.getElementById('filter').value=city.filterId||'';
 
   const selH = document.getElementById('sel-height');
   const selF = document.getElementById('sel-footprint');
@@ -144,7 +149,8 @@ function wireUI(model) {
   selH.onchange = selF.onchange = selC.onchange = selM.onchange = applyMapping;
 
   const selStreets = document.getElementById('sel-streets');
-  selStreets.onchange = (e) => city.setStreetMode(e.target.value);
+  selStreets.value = streetPreference || (city.graphView==='all'?'selected':'all');
+  selStreets.onchange = (e) => {streetPreference=e.target.value;city.setStreetMode(streetPreference);};
   city.setStreetMode(selStreets.value);
 
   document.getElementById('chk-grid').onchange = (e) => { grid.visible = e.target.checked; };
@@ -224,7 +230,7 @@ function showConnection(path) {
   city.highlightSubset(path.edges.flatMap(e=>[e.a,e.b]));setSelectionPanelState(true);
   UI.renderConnectionDetails(path,{city,onSelect:focusBuilding,onClose:()=>{city.highlightSubset(null);showDetails(null);}});updateHudOffset();
 }
-window.addEventListener('streetsready',event=>{renderDirty=true;if(city?.street===event.detail){UI.renderRoadStats(city);if(activeBuilding)showDetails(activeBuilding);}});
+window.addEventListener('streetsready',event=>{renderDirty=true;if(city?.street===event.detail)UI.renderRoadStats(city);});
 window.addEventListener('routingerror',()=>{document.getElementById('project-status').textContent=t('Ground routing is unavailable. Connections remain available in the dependency map.');});
 window.addEventListener('exploreopen',()=>{showDetails(null);city?.select(null);});
 
@@ -250,6 +256,41 @@ function resetView() {
   controls.target.set(0, 12, 0);
   camera.position.set(groundSide * 1.16, groundSide * .88, groundSide * 1.16);
 }
+
+function syncCityView({resetWorld=false}={}) {
+  if(resetWorld||groundSide!==city.groundSide){
+    const playing=construction?.root.visible;
+    groundSide=city.groundSide;
+    city.setLodDistance(groundSide*0.5);
+    buildWorld(groundSide,city.model.buildings.length>0);
+    construction.setPlaying(playing);
+    grid.visible=document.getElementById('chk-grid').checked&&city.model.buildings.length>0;
+    resetView();
+  }
+  cleanupA11y();
+  document.getElementById('citylist').classList.remove('open');
+  cleanupA11y=initA11y(city.model,city,{onSelect:focusBuilding})||(()=>{});
+  graphSwitch.hidden=city.graphView==='all'||!city.model.buildings.length;
+  for(const button of graphSwitch.querySelectorAll('[data-city-graph]')){
+    button.setAttribute('aria-pressed',String(button.dataset.cityGraph===city.graphView));
+  }
+  wireUI(city.model);
+  updateHudOffset();
+}
+
+graphSwitch.addEventListener('click',event=>{
+  const view=event.target.closest('button[data-city-graph]')?.dataset.cityGraph;
+  if(!view||!city||graphSwitch.hidden||view===city.graphView)return;
+  const previous=activeBuilding;
+  showDetails(null);city.select(null);UI.showTooltip(null);
+  graphView=view;
+  city.setGraphView(view);
+  syncCityView();
+  const replacement=previous&&(city.byBuilding.get(previous.sourceBuilding||previous.id)||
+    [...city.byBuilding.values()].find(entry=>entry.building.file===previous.file));
+  if(replacement?.group.visible)showDetails(city.select(replacement.body));
+  renderDirty=true;
+});
 
 // --- pointer --------------------------------------------------------------
 canvas.addEventListener('pointermove', (e) => {
@@ -284,25 +325,20 @@ async function loadModel(model) {
   cleanupA11y(); cleanupTimeline();
   showDetails(null); UI.showTooltip(null);
   city?.dispose();
-  city = new City(model, scene, {asyncRouting:true});
+  city = new City(model, scene, {asyncRouting:true,graphView:model.meta.schemaVersion>=3?graphView:'all'});
   window.__codecity = city;
   await city.ready;
-  groundSide = city.groundSide;
   city.camera = camera;
-  city.setLodDistance(groundSide * 0.5);
-  buildWorld(groundSide, model.buildings.length > 0);
-  grid.visible = document.getElementById('chk-grid').checked && model.buildings.length > 0;
-  cleanupTimeline = initTimeline(model.meta.history, city,{status:model.meta.historyStatus,onModelChanged:next=>{city.select(null);showDetails(null);cleanupA11y();cleanupA11y=initA11y(next,city,{onSelect:focusBuilding})||(()=>{});wireUI(next);},onPlaying:playing=>{
+  syncCityView({resetWorld:true});
+  cleanupTimeline = initTimeline(model.meta.history, city,{status:model.meta.historyStatus,onModelChanged:()=>{city.select(null);showDetails(null);syncCityView();},onPlaying:playing=>{
     construction.setPlaying(playing);
     if(playing){showDetails(null);city.select(null);resetView();}
   }}) || (() => {});
-  cleanupA11y = initA11y(model, city, {onSelect: b => focusBuilding(b)}) || (() => {});
-  document.getElementById('citylist').classList.remove('open');
   document.getElementById('empty-city').hidden = !!model.meta.root;
   document.body.classList.toggle('has-project',!!model.meta.root);
   const openFolderBtn = document.getElementById('open-project-folder');
   if (openFolderBtn) openFolderBtn.hidden = !model.meta.root;
-  wireUI(model); initPanels(); resetView(); controls.update(); translate();
+  initPanels(); resetView(); controls.update(); translate();
   UI.setLoading(null);
   window.dispatchEvent(new CustomEvent('codecitymodelchange',{detail:model}));
 }

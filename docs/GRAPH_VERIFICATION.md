@@ -14,8 +14,9 @@ distinguishing quoted from angle-bracket lookups.
 checks a C callback with an unknown destination, same-arity C++ overloads,
 Go package calls and type use, Python inheritance and method calls, and a Rust
 method reached through an imported type. `tests/e2e_playwright.mjs` exercises
-changing views, selecting a method, and posting the call site's file and line
-to the editor endpoint.
+changing the main city's buildings and streets with the top-bar toggle,
+selecting a method, and posting the call site's file and line to the editor
+endpoint.
 
 ## Public repository matrix
 
@@ -74,7 +75,7 @@ Loading calls by function reduced the initial response to 79.5 MB. The viewer
 still received all 27,881 building relationships, and the worker and initial
 serialization completed in 42.0 s in that run.
 
-The focused five-language fixture checks and the ten frontend unit checks
+The focused five-language fixture checks and the eleven frontend unit checks
 passed. The full suite recorded 40 passing tests and the same eight environment
 failures observed at the baseline commit.
 Seven HTTP integration tests could not connect to `127.0.0.1`, which returned

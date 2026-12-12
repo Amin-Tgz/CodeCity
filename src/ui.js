@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 export function renderStats(model) {
   const totals = model.meta.totals;
   $('stats').innerHTML = [
-    `<span>${escapeHtml(t('{n} buildings', {n:totals.buildings}))}</span>`,
+    `<span>${escapeHtml(t(model.meta.cityGraph==='files'?'{n} files':'{n} buildings', {n:totals.buildings}))}</span>`,
     `<span>${escapeHtml(t('{n} districts', {n:totals.districts}))}</span>`,
     `<span id="roads-stat" data-advanced ${getMode()==='simple'?'hidden':''}>${escapeHtml(t('{n} roads', {n:totals.roads}))}</span>`,
     `<span data-advanced ${getMode()==='simple'?'hidden':''}><b>${totals.loc.toLocaleString()}</b> LOC</span>`,

@@ -51,8 +51,9 @@ export function attachInspector(host,b,{city,onSelect=()=>{}}={}) {
     }
   }
   if(city.model.meta.source==='scan'&&!city.model.meta.commit&&!city.model.meta.comparisonSources) {
-    const actions=el('div',null,'query-actions'),button=el('button',t('Exclude this building'),'mini-btn'),error=el('p','','muted-note');error.setAttribute('role','alert');
-    button.onclick=async()=>{button.disabled=true;error.textContent='';try{await excludePart({kind:'symbol',value:b.id});}catch(err){error.textContent=err.message;}finally{button.disabled=false;}};
+    const file=b.kind==='file',rule=file?{kind:'file',value:b.file}:{kind:'symbol',value:b.id};
+    const actions=el('div',null,'query-actions'),button=el('button',t(file?'Exclude this file':'Exclude this building'),'mini-btn'),error=el('p','','muted-note');error.setAttribute('role','alert');
+    button.onclick=async()=>{button.disabled=true;error.textContent='';try{await excludePart(rule);}catch(err){error.textContent=err.message;}finally{button.disabled=false;}};
     actions.append(button,error);
     host.append(actions);
   }
@@ -94,7 +95,8 @@ export function attachInspector(host,b,{city,onSelect=()=>{}}={}) {
   openEditorBtn.onclick=()=>doOpen(b.start_line);
   const callPanel=el('section',null,'function-calls');callPanel.hidden=true;callPanel.setAttribute('aria-live','polite');
   host.querySelector('.member-list')?.after(callPanel);
-  const model=city.model,key=model.meta.functionCallKey;
+  const model=city.sourceModel||city.model,key=model.meta.functionCallKey;
+  const sourceBuilding=b.sourceBuilding?relationshipIndex(model).buildings.get(b.sourceBuilding):b;
   const callSupport=b.comparison_status!=='removed'&&model.meta.analysis?.callLanguages?.includes(b.language)&&(key||Array.isArray(model.calls));
   let callRequest=0;
   host.querySelectorAll('.member-list .member-row').forEach(button=>button.addEventListener('click',async()=>{
@@ -105,8 +107,8 @@ export function attachInspector(host,b,{city,onSelect=()=>{}}={}) {
       callPanel.hidden=false;
       callPanel.textContent=t('Loading calls.');
       try{
-        const rows=key?await request('function/calls',{key,building:b.id,member:mi}):null;
-        if(sequence===callRequest&&callPanel.isConnected)drawFunctionCalls(callPanel,model,b,mi,doOpen,rows);
+        const rows=key?await request('function/calls',{key,building:sourceBuilding.id,member:mi}):null;
+        if(sequence===callRequest&&callPanel.isConnected)drawFunctionCalls(callPanel,model,sourceBuilding,mi,doOpen,rows);
       }catch(error){if(sequence===callRequest&&callPanel.isConnected)callPanel.textContent=error.message;}
     }else{
       callPanel.hidden=true;if(m?.line)doOpen(m.line);

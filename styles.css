@@ -35,6 +35,10 @@ html[data-mode="simple"] #empty-city { gap: 16px; padding: 28px; width: min(360p
 html[data-mode="simple"] #empty-city b { font-size: 22px; letter-spacing: -.03em; }
 html[data-mode="simple"] #empty-open { background: var(--accent); color: #071624; padding: 10px 18px; font-weight: 600; }
 html[data-mode="simple"] #topbar .top-actions { flex-wrap: nowrap; }
+#city-graph-switch[hidden] { display: none; }
+@media (min-width: 651px) and (max-width: 1150px) {
+  html[data-mode="simple"] #topbar .top-actions { flex-wrap: wrap; }
+}
 html[data-mode="simple"] #project-menu { inset-inline-end: 14px; }
 html[data-mode="simple"] body:not(.has-project) #controls,
 html[data-mode="simple"] body:not(.has-project) #legend,
@@ -47,6 +51,7 @@ html[data-mode="simple"] body:not(.has-project) #stats { display: none; }
   html[data-mode="simple"] #topbar .top-actions { display: contents; }
   html[data-mode="simple"] #topbar .mode-switch { grid-column: span 4; }
   html[data-mode="simple"] #topbar .mode-switch button { flex: 1; }
+  html[data-mode="simple"] #topbar #city-graph-switch { grid-column: 1 / -1; }
   html[data-mode="simple"] #project-menu-btn,
   html[data-mode="simple"] #ui-language { grid-column: span 2; width: 100%; }
   html[data-mode="simple"] #topbar .icon-btn-lg { width: 100%; }
@@ -754,7 +759,6 @@ button:active:not(:disabled) { transform: scale(.97); }
 
 .relationship-diagram { margin-block: 12px 18px; padding-bottom: 14px; border-bottom: 1px solid var(--panel-border); }
 .relationship-diagram h3 { margin: 0 0 10px; font-size: 14px; }
-.relationship-views .mini-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .function-calls { margin-block: 10px; }
 .function-calls h3 { margin-block: 0 6px; overflow-wrap: anywhere; }
 .function-calls details { margin-top: 8px; }
