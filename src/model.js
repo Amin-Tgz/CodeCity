@@ -34,6 +34,11 @@ export function validateModel(model) {
     if (!r || !ids.has(r.a) || !ids.has(r.b) || !Number.isFinite(r.weight) || r.weight <= 0) fail('invalid road');
     if(r.kind!=null&&typeof r.kind!=='string')fail('invalid edge kind');
   }
+  if (model.fileRoads != null) {
+    const files = new Set(model.buildings.map(b => b.canonical_file || b.file));
+    if (!Array.isArray(model.fileRoads) || model.fileRoads.some(r => !r || !files.has(r.a) || !files.has(r.b) ||
+      r.a === r.b || !['include','import'].includes(r.kind) || !Number.isFinite(r.weight) || r.weight <= 0)) fail('invalid direct file roads');
+  }
   const byId = new Map(model.buildings.map(b => [b.id, b]));
   const method = endpoint => endpoint && Number.isInteger(endpoint.member) &&
     byId.get(endpoint.building)?.members?.[endpoint.member]?.kind === 'method';

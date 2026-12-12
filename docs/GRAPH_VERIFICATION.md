@@ -83,3 +83,23 @@ Seven HTTP integration tests could not connect to `127.0.0.1`, which returned
 launching it, so the browser flow remains unverified here. GitHub clones for
 the five pinned versions failed at DNS resolution. The precision and recall
 acceptance gate remains pending.
+
+## CodeCity self-audit
+
+The before/after scan used the same `97d69bf` source snapshot. The audit counted
+unique directed direct dependencies from relative literal `import`, `require`,
+and re-export declarations in 55 authored files under `src` and `server`. It
+excluded bundled and generated parsers, external packages, and test files.
+
+| Check | Before | With direct file edges and JS/TS function calls |
+| --- | ---: | ---: |
+| Include Graph recall | 70/98 (71.4%) | 98/98 (100%) |
+| Include Graph precision | 70/71 (98.6%) | 98/98 (100%) |
+| Known city-level cross-file calls | 20/20 | 20/20 |
+| Same cross-file sites available in the function panel | 0/20 | 18/20 |
+
+The two sites missing from the panel are in a nested named function and a
+module initialization callback. Both appear in the city call graph. The file
+audit counted direct source references independently of symbol resolution, so
+an import through a re-export does not add a direct connection to the symbol's
+defining file.

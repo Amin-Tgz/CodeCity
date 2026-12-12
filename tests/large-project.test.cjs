@@ -36,6 +36,7 @@ test('large JS/TS models bound syntax retention while retaining module reference
   const files=Array.from({length:300},(_,i)=>({file:`f${i}.ts`,text:`${i?`import { C${i-1} } from './f${i-1}.js';`:''}export class C${i} { run() { if(true) return 1; } }`}));
   const model=modelFromFiles(files,'large');assert.equal(model.meta.analysis.symbolResolution,'module-references');
   assert.equal(model.buildings.filter(b=>b.kind==='class').length,300);assert.equal(model.roads.length,299);
+  assert.equal(model.fileRoads.length,299);assert.ok(!model.meta.analysis.callLanguages.includes('typescript'));
   assert.ok(model.meta.warnings.some(w=>w.includes('call edges are unavailable')));
   assert.ok(model.buildings.filter(b=>b.kind==='class').every(b=>b.nom===1&&b.complexity===2));
 });

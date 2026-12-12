@@ -197,18 +197,19 @@ The dependency map supports expanding and collapsing connections with **Show mor
 
 Use **Include graph** and **Dependency graph** in the top bar to switch the
 entire city. Include graph shows one building per file with direct C/C++
-includes and other languages' file imports. Dependency graph shows classes and
+includes and other languages' file imports. It retains direct imports and
+CommonJS requires even when the checker follows calls or re-exports to another
+file. Dependency graph shows classes and
 modules with inheritance, type use, imports, and resolved calls. Both views use
 the current scan. The building list and inspector follow the active view. Hover
 over an inspector arrow for its type and direction. In the module view, select a neighboring
 district to see the affected buildings, or choose **Show selected module** to
 focus on one module. **Types in this module** opens classes in the same file.
 
-In C, C++, Go, Python, and Rust, select a function or method from its building's
-member list. **Callers** and **Callees** show call sites with source file and
-line buttons. Call sites load when you select a function. **Open function
-source** jumps to the body when the analyzer
-linked a C/C++ declaration to its implementation. A label marks calls with
+Select a function or method in JavaScript, TypeScript, C, C++, Go, Python, or
+Rust. **Callers** and **Callees** show call sites with source file and line
+buttons. Call sites load when you select a function. **Open function source**
+jumps to the body for a linked C/C++ declaration or TypeScript overload. A label marks calls with
 unresolved destinations. The panel retains up to 20 unresolved sites per
 function and shows how many additional sites were omitted.
 
@@ -230,8 +231,13 @@ Parser diagnostics lower confidence instead of silently claiming exact counts.
 The source badge and each building's metric evidence disclose the parser,
 version, count rules, ranges, confidence, and limitations. The JS/TS checker
 follows relative imports, aliases, namespace imports and re-exports, and
-respects lexical shadowing. External packages, tsconfig path aliases, dynamic
-dispatch, HTTP/RPC, and cross-language runtime calls remain unresolved.
+respects lexical shadowing. The function panel uses indexed declared functions,
+class methods, and supported function expressions. Calls with no indexed
+caller can still appear in the city. Inline callback sites can appear under
+their enclosing indexed function. The JS/TS call analysis runs on up to 256
+source files and 4 MiB of JS/TS source. Larger scans keep direct imports and
+syntax metrics. External packages, tsconfig path aliases, dynamic dispatch,
+HTTP/RPC, and cross-language runtime calls remain unresolved.
 Python follows local imports and bases, Go resolves packages under project
 `go.mod` files, and Rust indexes local crates under `Cargo.toml` files. Direct
 calls and some calls through typed receivers are resolved against that local

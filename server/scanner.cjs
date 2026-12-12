@@ -2,7 +2,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const {parse:parseJS} = require('./js-parser.cjs');
+const {parse:parseJS,resolveSymbols,localModulePath} = require('./js-parser.cjs');
 const languageParsers=require('./language-parsers.cjs');
 const {matcher,validateRules}=require('./exclusions.cjs');
 const {readModuleManifests,modulePaths}=require('./module-paths.cjs');
@@ -23,6 +23,7 @@ const EXT = Object.fromEntries(Object.entries(GROUPS).flatMap(([lang, exts]) => 
 const MAX_BYTES = 2_000_000;
 const MAX_FILES = 20_000;
 const normalize = s => s.replaceAll('\\','/');
+const isJS = lang => lang==='javascript'||lang==='typescript';
 
 function emptyModel(root = '') {
   return {meta:{root,source:'scan',languages:{},totals:{buildings:0,districts:0,roads:0,loc:0,nodes:0,edges:0},warnings:[],scanner:'portable',precision:'estimated'},buildings:[],districts:[],roads:[]};
@@ -152,16 +153,17 @@ function modelFromFiles(files, root, options={}) {
     }
     return aliases.get(ref)||null;
   };
-  const roads=new Map(),includeFiles=new Map(),modules=modulePaths(parsed,options.manifests);
-  const mergeEdge=(key,edge)=>{
-    const current=roads.get(key);
+  const roads=new Map(),fileRoads=new Map(),includeFiles=new Map(),modules=modulePaths(parsed,options.manifests);
+  const mergeEdge=(graph,key,edge)=>{
+    const current=graph.get(key);
     if(current){current.weight+=edge.weight;current.evidence.push(...edge.evidence);}
-    else roads.set(key,edge);
+    else graph.set(key,edge);
   };
   const resolveInclude=require('./cpp-includes.cjs').createResolver(parsed,options.compilation);
   const dependencies={references:0,resolved:0,unresolved:0,ambiguous:0,compilationDatabase:options.compilation?.source||null,byLanguage:{},samples:[]};
   const references=f=>{
     if(f.includes)return f.includes;
+    if(isJS(f.lang))return f.importBindings;
     if(!['go','python','rust'].includes(f.lang))return f.imports.map(ref=>({ref}));
     const seen=new Set(),refs=[];
     for(const binding of f.importBindings||[]) {
@@ -176,7 +178,8 @@ function modelFromFiles(files, root, options={}) {
     const targets=modules.resolve(f,ref);
     const targetFile=f.lang==='go'?targets[0]:targets.length===1?targets[0]:null;
     const useHeuristic=!['go','python','rust'].includes(f.lang);
-    const result=include?resolveInclude(f,reference):{target:targetFile||(useHeuristic?resolve(f,ref):null),
+    const direct=!include&&useHeuristic&&(isJS(f.lang)?localModulePath(byFile,ref,f.file):resolve(f,ref));
+    const result=include?resolveInclude(f,reference):{target:targetFile||direct||null,
       candidates:targetFile?undefined:targets,reason:targetFile?'local package or module':'local module reference',confidence:targetFile?'medium':'low'};
     const target=result.target;
     dependencies.references++;
@@ -186,21 +189,24 @@ function modelFromFiles(files, root, options={}) {
     if(status!=='resolved'&&dependencies.samples.length<200&&dependencies.samples.filter(s=>s.language===f.lang).length<50)dependencies.samples.push(record);
     if(options.trace||process.env.CODECITY_TRACE==='1')console.error(JSON.stringify({event:'dependency',...record}));
     if(!target||target===f.file) continue;
+    const kind=include?'include':'import',evidence={file:f.file,line:record.line,ref,description:result.reason};
+    mergeEdge(fileRoads,f.file+'\0'+target,{a:f.file,b:target,kind,weight:1,confidence:result.confidence,evidence:[evidence]});
     const a=f.buildings.find(b=>b.kind==='module')||f.buildings[0];
     const targetSource=byFile.get(target),b=include||targetFile?(targetSource?.buildings.find(b=>b.kind==='module')||targetSource?.buildings[0]):targetSource?.buildings[0]; if(!a||!b) continue;
     if(include){if(!includeFiles.has(f.file))includeFiles.set(f.file,[]);includeFiles.get(f.file).push(target);}
-    mergeEdge(a.id+'\0'+b.id,{a:a.id,b:b.id,kind:include?'include':'import',weight:1,confidence:result.confidence,evidence:[{file:f.file,line:record.line,ref,description:result.reason}]});
+    mergeEdge(roads,a.id+'\0'+b.id,{a:a.id,b:b.id,kind,weight:1,confidence:result.confidence,evidence:[evidence]});
   }
   const ownerFile=new Map(parsed.flatMap(f=>f.buildings.map(b=>[b.id,f])));
   // The compiler checker resolves aliases/re-exports and respects lexical shadowing.
-  for(const edge of require('./js-parser.cjs').resolveSymbols(parsed)) {
+  const js=resolveSymbols(parsed);
+  for(const edge of js.roads) {
     const source=ownerFile.get(edge.a),target=ownerFile.get(edge.b);
     if(source&&target){const primary=source.buildings.find(b=>b.kind==='module')||source.buildings[0];roads.delete(primary.id+'\0'+target.buildings[0].id);}
-    mergeEdge(edge.a+'\0'+edge.b+'\0'+edge.kind,edge);
+    mergeEdge(roads,edge.a+'\0'+edge.b+'\0'+edge.kind,edge);
   }
   const relations=codeRelations(parsed,includeFiles,modules);
-  for(const edge of relations.roads)mergeEdge(edge.a+'\0'+edge.b+'\0'+edge.kind,edge);
-  for(const f of parsed){delete f._sourceFile;delete f._nodeOwners;}
+  for(const edge of relations.roads)mergeEdge(roads,edge.a+'\0'+edge.b+'\0'+edge.kind,edge);
+  for(const f of parsed){delete f._sourceFile;delete f._nodeOwners;delete f._methodNodes;}
   model.roads=[...roads.values()];
   for(const r of model.roads){r.confidence ||= 'low';r.evidence ||= [{description:'Resolved module reference; endpoints aggregate file imports.'}];}
   for(const f of parsed) {
@@ -219,11 +225,13 @@ function modelFromFiles(files, root, options={}) {
   const removed=model.buildings.filter(excluded);
   model.buildings=model.buildings.filter(b=>!excluded(b));
   const kept=new Set(model.buildings.map(b=>b.id));model.roads=model.roads.filter(r=>kept.has(r.a)&&kept.has(r.b));
+  const keptFiles=new Set(model.buildings.map(b=>b.file));
+  model.fileRoads=[...fileRoads.values()].filter(r=>keptFiles.has(r.a)&&keptFiles.has(r.b));
   const endpoint=entry=>({building:stableIds.get(entry.building),member:entry.member});
   const keptEndpoint=entry=>kept.has(stableIds.get(entry.building));
-  model.calls=relations.calls.filter(call=>keptEndpoint(call.from)&&(!call.to||keptEndpoint(call.to)))
+  model.calls=[...relations.calls,...js.calls].filter(call=>keptEndpoint(call.from)&&(!call.to||keptEndpoint(call.to)))
     .map(call=>({...call,from:endpoint(call.from),to:call.to?endpoint(call.to):null}));
-  for(const definition of relations.definitions)if(keptEndpoint(definition.target))definition.member.definition=endpoint(definition.target);
+  for(const definition of [...relations.definitions,...js.definitions])if(keptEndpoint(definition.target))definition.member.definition=endpoint(definition.target);
   model.meta.totals.loc=Math.max(0,model.meta.totals.loc-removed.reduce((sum,b)=>sum+b.loc,0));
   model.meta.exclusions={rules,excludedFiles:files.length-unique.size-duplicates.length,excludedBuildings:beforeBuildings-model.buildings.length,excludedRoads:beforeRoads-model.roads.length};
   model.meta.dependencies=dependencies;
@@ -231,6 +239,7 @@ function modelFromFiles(files, root, options={}) {
   model.meta.analysis={source:'scan',version:'2',parsers:[...new Set(model.buildings.map(b=>b.analysis.parser))],limitations:['Languages without bundled grammars use estimated adapters.','Generated classification uses file/header markers.','Only statically resolved local references are represented.']};
   model.meta.analysis.symbolResolution=symbolResolution?'compiler':'module-references';
   model.meta.analysis.callLanguages=['c','cpp','go','python','rust'];
+  if(symbolResolution)model.meta.analysis.callLanguages.push('javascript','typescript');
   if(!symbolResolution)model.meta.analysis.limitations.push('Compiler call/alias resolution is skipped above 256 JS/TS files or 4 MiB of JS/TS source.');
   model.meta.precision='mixed';
   const byId=new Map(model.buildings.map(b=>[b.id,b]));

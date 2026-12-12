@@ -2,6 +2,12 @@ import {request} from './projects.js';
 import {validateModel} from './model.js';
 import {diffAgainst} from './compare.js';
 import {t,translate} from './i18n.js';
+
+function compareRoads(current, snapshot) {
+  const key=road=>`${road.a}\0${road.b}\0${road.kind}`;
+  const existing=new Set(current.map(key));
+  return [...current,...snapshot.filter(road=>!existing.has(key(road))).map(road=>({...road,historical:true}))];
+}
 export function initTimeline(history,city,{status,onPlaying=()=>{},onModelChanged=()=>{}}={}) {
   const host=document.getElementById('timeline-host'),row=document.getElementById('timeline-row'),quick=document.getElementById('history-toggle');
   if(!host||!row)return;
@@ -44,9 +50,9 @@ export function initTimeline(history,city,{status,onPlaying=()=>{},onModelChange
   compare.onclick=()=>{
     if(!snapshot)return;const diff=diffAgainst(current,snapshot),currentIds=new Set(current.buildings.map(b=>b.id)),buildings=[...current.buildings.map(b=>({...b,comparison_status:!diff.base.has(b.id)?'added':diff.changedIds.includes(b.id)?'changed':null})),...snapshot.buildings.filter(b=>!currentIds.has(b.id)).map(b=>({...b,comparison_status:'removed'}))];
     const ds=new Map([...snapshot.districts,...current.districts].map(d=>[d.id,d]));
-    const roads=[...current.roads],keys=new Set(roads.map(r=>r.a+'\0'+r.b+'\0'+r.kind));
-    for(const r of snapshot.roads)if(!keys.has(r.a+'\0'+r.b+'\0'+r.kind))roads.push({...r,historical:true});
-    const combined={meta:{...current.meta,comparisonCommit:snapshot.meta.commit,comparisonSources:snapshot.meta.snapshotSources,totals:{...current.meta.totals,buildings:buildings.length,districts:ds.size,roads:roads.length}},buildings,districts:[...ds.values()],roads,calls:current.calls};
+    const roads=compareRoads(current.roads,snapshot.roads);
+    const fileRoads=current.fileRoads&&snapshot.fileRoads&&compareRoads(current.fileRoads,snapshot.fileRoads);
+    const combined={meta:{...current.meta,comparisonCommit:snapshot.meta.commit,comparisonSources:snapshot.meta.snapshotSources,totals:{...current.meta.totals,buildings:buildings.length,districts:ds.size,roads:roads.length}},buildings,districts:[...ds.values()],roads,fileRoads,calls:current.calls};
     city.setStructuralModel(combined,current);city.applyDiff(diff.base,snapshot);onModelChanged();
     label.textContent=t('Against {hash}: {added} added · {changed} changed · {removed} removed (green ghosts)',{hash:snapshot.meta.commit.slice(0,7),...diff.stats});
   };

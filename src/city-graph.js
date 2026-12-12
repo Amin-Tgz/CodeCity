@@ -54,6 +54,9 @@ function fileGraph(source) {
       metric_evidence: undefined});
     for (const declaration of declarations) representatives.set(declaration.id, id);
   }
+  if (source.fileRoads) {
+    return {buildings, roads: source.fileRoads.map(road => ({...road, a: `file:${road.a}`, b: `file:${road.b}`}))};
+  }
   for (const road of source.roads) {
     if (!fileEdges.has(road.kind)) continue;
     const a = representatives.get(road.a), b = representatives.get(road.b);

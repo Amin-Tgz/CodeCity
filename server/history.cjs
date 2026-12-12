@@ -78,6 +78,8 @@ async function readSnapshot(root,hash,{run=execute,exclusions=[]}={}) {
   const ids=new Map();
   for(const b of model.buildings){const file=canonical.get(b.file)||b.file;const id=file+b.id.slice(b.file.length);ids.set(b.id,id);b.id=id;b.canonical_file=file;}
   for(const r of model.roads){r.a=ids.get(r.a);r.b=ids.get(r.b);}
+  for(const r of model.fileRoads){r.a=canonical.get(r.a)||r.a;r.b=canonical.get(r.b)||r.b;}
+  model.fileRoads=model.fileRoads.filter(r=>r.a!==r.b);
   const remap=endpoint=>({...endpoint,building:ids.get(endpoint.building)});
   for(const call of model.calls){call.from=remap(call.from);if(call.to)call.to=remap(call.to);}
   for(const building of model.buildings)for(const member of building.members)if(member.definition)member.definition=remap(member.definition);

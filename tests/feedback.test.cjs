@@ -135,11 +135,49 @@ test('Go, Python and Rust follow local modules to types, functions and call evid
   const grouped=(await import('../src/relationships.js')).relationshipView(m,m.buildings.find(b=>b.id==='doc/docs.go::module'),'dependencies',true);
   assert.ok(grouped.nodes.get('district:.').choices.has('command.go::class:Command'));
 });
+test('direct JS imports preserve CommonJS requires and ESM re-export boundaries',async()=>{
+  const files=[
+    ['src/main.cjs','const { helper } = require("./helper.cjs"); function run() { helper(); }'],
+    ['src/helper.cjs','exports.helper = () => {};'],
+    ['src/view.js','import { item } from "./facade.js"; import "runtime"; export function view() { item(); }'],
+    ['src/facade.js','export { item } from "./leaf.js";'],['src/leaf.js','export const item = () => {};'],
+    ['src/runtime.js','export function unrelated() {}'],
+  ];
+  const m=model(files);await validate(m);
+  const {projectCityGraph}=await import('../src/city-graph.js');
+  const direct=projectCityGraph(m,'files');await validate(direct);
+  assert.deepEqual(direct.roads.map(r=>[r.a,r.b]),[
+    ['file:src/main.cjs','file:src/helper.cjs'],['file:src/view.js','file:src/facade.js'],['file:src/facade.js','file:src/leaf.js'],
+  ]);
+  assert.ok(m.roads.some(r=>r.kind==='call'&&r.a==='src/main.cjs::module'&&r.b==='src/helper.cjs::module'));
+  const excluded=model(files,{exclusions:[{kind:'file',value:'src/helper.cjs'}]});await validate(excluded);
+  assert.ok(!excluded.fileRoads.some(r=>r.b==='src/helper.cjs'));
+});
+test('JS and TS call records resolve same-file methods, aliases and overload implementations',async()=>{
+  const m=model([
+    ['client.js','import {work as alias} from "./index.js";\nexport class Client { run(callback) { alias(); this.same(); callback(); } same() {} }\nfunction shadow(alias){ alias(); }'],
+    ['index.js','export {work} from "./work.js";'],['work.js','export const work = () => {};'],
+    ['typed.ts','export function work(n: number): void;\nexport function work(n: number) {}\nexport function run() { work(1); }'],
+  ]);
+  await validate(m);
+  const owners=new Map(m.buildings.map(b=>[b.id,b]));
+  const name=endpoint=>endpoint&&owners.get(endpoint.building).members[endpoint.member].name;
+  const calls=m.calls.map(c=>[name(c.from),name(c.to),c.ref,c.to?.building]);
+  assert.deepEqual(calls,[
+    ['run','work','alias','work.js::module'],['run','same','this.same','client.js::class:Client'],
+    ['run',null,'callback',undefined],['shadow',null,'alias',undefined],['run','work','work','typed.ts::module'],
+  ]);
+  const overload=owners.get('typed.ts::module').members[0];
+  assert.deepEqual(overload.definition,{building:'typed.ts::module',member:1});
+  assert.equal(m.calls.find(c=>c.ref==='work').to.member,1);
+});
 test('viewer delivers function call evidence on demand and rejects an obsolete scan key',async t=>{
   const {Readable}=require('node:stream');
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'codecity-calls-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
   await fs.writeFile(path.join(root,'worker.hpp'),'struct Worker { void run(); };');
   await fs.writeFile(path.join(root,'worker.cpp'),'#include "worker.hpp"\nvoid helper() {}\nvoid Worker::run() { helper(); }\nvoid start(Worker& worker) { worker.run(); }');
+  await fs.writeFile(path.join(root,'loader.cjs'),'const { run } = require("./run.cjs");\nfunction start() { run(); }');
+  await fs.writeFile(path.join(root,'run.cjs'),'exports.run = () => helper();\nfunction helper() {}');
   const {server,ready}=require('../server/app.cjs').createApp({root,stateFile:path.join(root,'recent.json')});
   await ready;
   const send=(url,body,token)=>new Promise((resolve,reject)=>{
@@ -157,6 +195,11 @@ test('viewer delivers function call evidence on demand and rejects an obsolete s
   assert.equal(status,200);
   assert.deepEqual(data.callers.map(call=>[call.ref,call.line]),[['worker.run',4]]);
   assert.deepEqual(data.callees.map(call=>[call.ref,call.line]),[['helper',3]]);
+  assert.ok(view.meta.analysis.callLanguages.includes('javascript'));
+  const js=await send('/api/function/calls',{...body,building:'run.cjs::module'},session.token);
+  assert.equal(js.status,200);
+  assert.deepEqual(js.data.callers.map(call=>[call.ref,call.file,call.line]),[['run','loader.cjs',2]]);
+  assert.deepEqual(js.data.callees.map(call=>[call.ref,call.file,call.line]),[['helper','run.cjs',1]]);
   assert.equal((await send('/api/function/calls',{...body,member:99},session.token)).status,400);
   assert.equal((await send('/api/project/close',{},session.token)).status,200);
   assert.equal((await send('/api/function/calls',body,session.token)).status,409);
