@@ -59,18 +59,18 @@ export function districtHue(i, depth = 0) {
 }
 
 // ---------------------------------------------------------------------------
-// Categorical mapping (Wettel & Lanza): buildings take one of 5 discrete sizes
-// so the city stays readable instead of one giant building dwarfing the rest.
+// Categorical mapping uses discrete sizes to limit the effect of outliers.
 // ---------------------------------------------------------------------------
 
-// The two variants from the paper.
 export const MAPPING_MODES = ['boxplot', 'threshold', 'linear'];
 
-const CAT_HEIGHTS = [6, 13, 22, 34, 48];   // very small .. very tall
-const CAT_FOOT = [1, 2, 4, 7, 12];         // treemap weights, very small .. very tall
+const THRESHOLD_HEIGHTS = [6, 13, 22, 34, 48];
+const THRESHOLD_FOOTPRINTS = [1, 2, 4, 7, 12];
+const BOXPLOT_HEIGHTS = [6, 9.5, 13, 17.5, 22, 27.5, 33, 38, 43, 48];
+const BOXPLOT_FOOTPRINTS = [1, 1.4, 2, 2.8, 3.8, 5, 6.4, 8, 9.8, 12];
 
-export function categoryHeights() { return CAT_HEIGHTS; }
-export function categoryFootprints() { return CAT_FOOT; }
+export function categoryHeights(mode) { return mode === 'boxplot' ? BOXPLOT_HEIGHTS : THRESHOLD_HEIGHTS; }
+export function categoryFootprints(mode) { return mode === 'boxplot' ? BOXPLOT_FOOTPRINTS : THRESHOLD_FOOTPRINTS; }
 
 // Boxplot statistics (Q1/median/Q3 + Tukey whiskers) over a metric's values.
 export function boxplot(values) {
@@ -93,11 +93,12 @@ export function boxplot(values) {
 }
 
 export function boxplotCategory(x, s) {
-  if (x < s.lower) return 0;
-  if (x < s.q1) return 1;
-  if (x < s.q3) return 2;
-  if (x <= s.upper) return 3;
-  return 4;
+  if (x < s.lower) return x < (s.min + s.lower) / 2 ? 0 : 1;
+  if (x < s.q1) return x < (s.lower + s.q1) / 2 ? 2 : 3;
+  if (x <= s.med) return 4;
+  if (x <= s.q3) return 5;
+  if (x <= s.upper) return x <= (s.q3 + s.upper) / 2 ? 6 : 7;
+  return x <= (s.upper + s.max) / 2 ? 8 : 9;
 }
 
 // Empirically-set thresholds (approximate, from Lanza & Marinescu) for the
@@ -116,7 +117,7 @@ export function thresholdCategory(x, key) {
   return Math.min(c, 4);
 }
 
-// category (0..4) for a building's metric under the chosen mapping mode
+// Boxplot categories run from 0 to 9. Threshold categories run from 0 to 4.
 export function categoryFor(value, stats, mode, key) {
   return mode === 'boxplot' ? boxplotCategory(value, stats) : thresholdCategory(value, key);
 }

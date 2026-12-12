@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { City } from '../src/city.js';
-import { METRICS, boxplot, categoryFor, makeRampCanvas, locColor } from '../src/metrics.js';
+import { METRICS, boxplot, categoryFor, categoryHeights, categoryFootprints, makeRampCanvas, locColor } from '../src/metrics.js';
 import { t } from '../src/i18n.js';
 
 // Run in the viewer: (await import('./tests/browser_checks.js')).runBrowserChecks()
@@ -71,7 +71,14 @@ export async function runBrowserChecks() {
   });
   await test('mapping categories and horizontal ramp', () => {
     const stats = boxplot([0,1,2,3,100]);
-    assert(categoryFor(100,stats,'boxplot','nom') === 4, 'outlier not classified');
+    assert(categoryFor(100,stats,'boxplot','nom') === 9, 'outlier not classified');
+    const spread = {min:0,lower:10,q1:20,med:30,q3:40,upper:50,max:60};
+    const levels = [1,6,11,16,24,34,41,46,54,59].map(value=>categoryFor(value,spread,'boxplot','nom'));
+    assert(levels.every((level,i)=>level===i), 'boxplot must use all ten categories');
+    for (const sizes of [categoryHeights,categoryFootprints]) {
+      assert(sizes('boxplot').length===10&&sizes('threshold').length===5, 'incorrect number of sizes');
+      assert(sizes('boxplot').every((size,i,list)=>i===0||size>list[i-1]), 'sizes must increase');
+    }
     const ramp = makeRampCanvas(locColor), ctx = ramp.getContext('2d', {willReadFrequently:true});
     assert(ramp.width > ramp.height, 'vertical legend');
     assert(ctx.getImageData(0,0,1,1).data[0] !== ctx.getImageData(127,0,1,1).data[0], 'no horizontal colour change');

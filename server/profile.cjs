@@ -1,4 +1,4 @@
-const DEFAULT_PROFILE={version:1,mapping:{height:'nom',footprint:'noa',color:'loc',mode:'boxplot'}};
+const DEFAULT_PROFILE={version:1,mapping:{height:'nom',footprint:'noa',color:'loc',mode:'linear'}};
 function validateProfile(value) {
   const mapping=value?.mapping;
   if(!mapping||typeof mapping!=='object'||Array.isArray(mapping))throw Error('Invalid metric profile.');

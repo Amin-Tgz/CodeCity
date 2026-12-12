@@ -8,7 +8,7 @@ import inspectionMessages from '../src/inspection-strings.js';
 import relationshipMessages from '../src/relationship-strings.js';
 import {relationshipNeighbors,relationshipRole} from '../src/relationships.js';
 import {projectCityGraph} from '../src/city-graph.js';
-import {validateProfile} from '../server/profile.cjs';
+import {DEFAULT_PROFILE,validateProfile} from '../server/profile.cjs';
 
 let passed = 0;
 function test(name, run) { run(); passed++; console.log(`PASS ${name}`); }
@@ -71,6 +71,10 @@ test('all investigation and relationship messages cover all seven translated lan
 });
 test('old coverage profiles migrate to lines without losing other preferences',()=>{
   assert.deepEqual(validateProfile({mapping:{height:'deps',footprint:'loc',color:'coverage',mode:'linear'}}).mapping,{height:'deps',footprint:'loc',color:'loc',mode:'linear'});
+});
+test('new metric profiles default to linear and keep an explicit boxplot preference',()=>{
+  assert.equal(DEFAULT_PROFILE.mapping.mode,'linear');
+  assert.equal(validateProfile({mapping:{...DEFAULT_PROFILE.mapping,mode:'boxplot'}}).mapping.mode,'boxplot');
 });
 test('relationship neighborhoods retain weights, direction and reciprocal links without self duplicates',()=>{
   const roads=[{a:'a',b:'b',weight:2},{a:'a',b:'b',weight:3},{a:'b',b:'a',weight:4},{a:'c',b:'a',weight:1},{a:'a',b:'a',weight:7},{a:'c',b:'d',weight:9}];

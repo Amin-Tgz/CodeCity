@@ -57,6 +57,8 @@ test('Playwright E2E: complete verification of new features and fixes', async (t
   // 3. Navigate to CodeCity
   await page.goto(baseUrl);
   await page.waitForFunction(() => window.__codecity && document.getElementById('loading').style.display === 'none');
+  assert.equal(await page.locator('#sel-mode').inputValue(), 'linear');
+  assert.equal(await page.locator('#sel-mode option[value="boxplot"]').textContent(), 'boxplot (10 sizes)');
 
   // Verify removed sections are absent from DOM
   assert.equal(await page.locator('#investigations').count(), 0, 'Investigate section must be removed from DOM');

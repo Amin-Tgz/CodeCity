@@ -37,7 +37,7 @@ export class City {
     this.asyncRouting=asyncRouting;
     this.scene = scene;
     this.onHover = onHover;
-    this.mapping = { height: 'nom', footprint: 'noa', color: 'loc', mode: 'boxplot' };
+    this.mapping = { height: 'nom', footprint: 'noa', color: 'loc', mode: 'linear' };
     this.raycaster = new THREE.Raycaster();
 
     this.root = new THREE.Group();
@@ -233,15 +233,14 @@ export class City {
     const hKey = this.mapping.height;
     const fKey = this.mapping.footprint;
     const cKey = this.mapping.color;
-    const mode = this.mapping.mode || 'boxplot';
+    const mode = this.mapping.mode || 'linear';
 
     const reference = this.scaleReference?.buildings || buildings;
     const hVals = reference.map((b) => METRICS[hKey].get(b));
-    const fVals = reference.map((b) => METRICS[fKey].get(b));
-    const hStats = boxplot(hVals);
-    const fStats = boxplot(fVals);
-    const hCats = categoryHeights();
-    const fCats = categoryFootprints();
+    const hStats = mode === 'boxplot' ? boxplot(hVals) : null;
+    const fStats = mode === 'boxplot' ? boxplot(reference.map((b) => METRICS[fKey].get(b))) : null;
+    const hCats = categoryHeights(mode);
+    const fCats = categoryFootprints(mode);
     const hMax = hVals.reduce((max, v) => Math.max(max, v), 1);
     // footprint treemap weight + height base, per the chosen mapping mode
     const footValue = (b) => (mode === 'linear'

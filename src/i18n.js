@@ -98,7 +98,7 @@ const messages={
   'test coverage':['cobertura de pruebas','couverture des tests','Testabdeckung','测试覆盖率','テストカバレッジ','تغطية الاختبارات','پوشش آزمون'],
   'test coverage (grey = unknown)':['cobertura (gris = desconocida)','couverture (gris = inconnue)','Testabdeckung (grau = unbekannt)','测试覆盖率（灰色 = 未知）','カバレッジ（灰色 = 不明）','التغطية (الرمادي = غير معروف)','پوشش آزمون (خاکستری = نامشخص)'],
   'mapping':['escala','échelle','Skalierung','映射','尺度','التدرج','مقیاس'],
-  'boxplot (5 sizes)':['cuartiles (5 tamaños)','quartiles (5 tailles)','Quartile (5 Größen)','箱线图（5种大小）','箱ひげ図（5サイズ）','مخطط صندوقي (5 أحجام)','نمودار جعبه‌ای (۵ اندازه)'],
+  'boxplot (10 sizes)':['cuartiles (10 tamaños)','quartiles (10 tailles)','Quartile (10 Größen)','箱线图（10种大小）','箱ひげ図（10サイズ）','مخطط صندوقي (10 أحجام)','نمودار جعبه‌ای (۱۰ اندازه)'],
   'linear':['lineal','linéaire','linear','线性','線形','خطي','خطی'],
   'threshold':['umbral','seuil','Schwellenwert','阈值','しきい値','عتبة','آستانه'],
   'history':['historial','historique','Verlauf','历史','履歴','السجل','تاریخچه'],

@@ -488,12 +488,13 @@ Keep its pinned files and accompanying license when updating the vendor.
 
 ## Metric mapping
 
-The three dropdowns in the left panel let you remap the city live:
+The **Map metrics** dropdowns in the left panel let you remap the city live:
 
 - **height** - methods (NOM, default), attributes, lines, dependencies
 - **footprint** - attributes (NOA, default), methods, lines, dependencies
 - **colour** - lines (LOC, default, slate→teal→gold→crimson), methods,
   attributes, dependencies
+- **mapping** - Linear by default, Boxplot with 10 sizes, or Threshold with 5 sizes
 
 Height/footprint/mapping changes rebuild geometry. Colour-only changes preserve
 positions, meshes and street routes. The
