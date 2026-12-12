@@ -1,0 +1,21 @@
+PROJECT_NAME           = "CodeCity C++ audit"
+INPUT                  = include src
+INCLUDE_PATH           = include
+FILE_PATTERNS          = *.hpp *.cpp
+STRIP_FROM_PATH        = .
+OUTPUT_DIRECTORY       = output/builtin
+EXTRACT_ALL            = YES
+SOURCE_BROWSER         = YES
+REFERENCES_RELATION    = YES
+REFERENCED_BY_RELATION = YES
+GENERATE_XML           = YES
+XML_PROGRAMLISTING     = NO
+GENERATE_HTML          = NO
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+PREDEFINED             = AUDIT_FAST=1
+EXPAND_AS_DEFINED      = RUN_FAST
+QUIET                  = YES

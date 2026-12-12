@@ -103,3 +103,55 @@ module initialization callback. Both appear in the city call graph. The file
 audit counted direct source references independently of symbol resolution, so
 an import through a re-export does not add a direct connection to the symbol's
 defining file.
+
+## Doxygen comparison for C/C++
+
+The optional comparison fixture has ten labelled checks for one build
+configuration, `AUDIT_FAST=1`. CodeCity passed seven. It recognized the direct
+includes, inheritance, and two ordinary call sites. It retained an include
+from an inactive branch and left an overload with the same argument count and
+a macro-generated call unresolved. The fixture also exercises taking a
+function address, which must not be counted as a call.
+MSVC accepted the fixture with `AUDIT_FAST=1`. Its preprocessed output discarded
+the inactive include and expanded `RUN_FAST()` to `audit::fast()`.
+
+There are two Doxygen configurations. `Doxyfile` uses its built-in preprocessor
+with the fixture's macro settings. `Doxyfile.clang` adds compiler-assisted
+parsing from `build/compile_commands.json` and requires a Doxygen build with
+libclang support. Both emit XML so the comparison uses structured evidence.
+See [preprocessing](https://www.doxygen.nl/manual/preprocessing.html),
+[configuration](https://www.doxygen.nl/manual/config.html#cfg_clang_assisted_parsing),
+and [XML output](https://www.doxygen.nl/manual/customize.html#xmlgenerator).
+
+Run the CodeCity audit from the repository root. Its failing status is expected
+while any labelled cases are missing or incorrect. It still writes the report.
+
+```powershell
+$fixture = 'tests/fixtures/doxygen-comparison'
+$report = 'output/research/doxygen-codecity.json'
+npm run audit:project -- $fixture $report doxygen-comparison
+Push-Location $fixture
+try { doxygen Doxyfile } finally { Pop-Location }
+python scripts/audit-doxygen.py "$fixture/output/builtin/xml" $report
+```
+
+For the compiler-assisted comparison, use a shell with a C++ compiler and
+Ninja available and run these commands inside the fixture directory.
+
+```powershell
+cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+doxygen Doxyfile.clang
+```
+
+Then run the comparison script from the repository root with
+`tests/fixtures/doxygen-comparison/output/clang/xml`. The script reads
+the XML index and compound files and compares includes, base types, and
+function-to-function reference candidates. Review a reference against the
+source before counting it as a call. Doxygen's `<references>` can represent
+use of an entity and carries no proof of an exact invocation site. See
+[reference options](https://www.doxygen.nl/manual/config.html#cfg_references_relation).
+
+The CodeCity side and the XML reader were exercised locally. The reader used a
+synthetic XML sample. A live Doxygen result remains pending because an
+executable was unavailable in the test environment. The comparison is a
+development tool. The app's analysis continues to run with its bundled parsers.

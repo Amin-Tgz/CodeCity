@@ -15,14 +15,16 @@ async function main() {
   const byId=new Map(model.buildings.map(b=>[b.id,b])),pairs=new Set(model.roads.map(r=>byId.get(r.a)?.file+' -> '+byId.get(r.b)?.file));
   const endpoint=(id,member)=>{
     const b=byId.get(id);
-    return {file:b.file,district:b.district,name:member==null?b.name:b.members[member].name};
+    return {file:b.file,district:b.district,name:member==null?b.name:b.members[member].name,line:member==null?b.start_line:b.members[member].line};
   };
   const matches=(value,expected)=>!expected||Object.entries(expected).every(([key,wanted])=>value?.[key]===wanted);
   const checks=expectations?.map(expected=>{
-    const found=expected.kind==='function call'?model.calls?.some(call=>call.to&&matches(endpoint(call.from.building,call.from.member),expected.from)&&
-      matches(endpoint(call.to.building,call.to.member),expected.to)&&matches(call,expected.site)):
-      model.roads.some(edge=>edge.kind===expected.kind&&matches(endpoint(edge.a),expected.from)&&matches(endpoint(edge.b),expected.to));
-    return {...expected,passed:!!found};
+    let found;
+    if(expected.kind==='function call')found=model.calls?.some(call=>call.to&&matches(endpoint(call.from.building,call.from.member),expected.from)&&
+      matches(endpoint(call.to.building,call.to.member),expected.to)&&matches(call,expected.site));
+    else if(expected.kind==='include'&&model.fileRoads)found=model.fileRoads.some(edge=>edge.kind==='include'&&matches({file:edge.a},expected.from)&&matches({file:edge.b},expected.to));
+    else found=model.roads.some(edge=>edge.kind===expected.kind&&matches(endpoint(edge.a),expected.from)&&matches(endpoint(edge.b),expected.to));
+    return {...expected,observed:!!found,passed:!!found===(expected.present??true)};
   });
   const edgeKinds=Object.fromEntries([...new Set(model.roads.map(edge=>edge.kind))].map(kind=>[kind,model.roads.filter(edge=>edge.kind===kind).length]));
   const resolvedCalls=model.calls?.filter(call=>call.to).length;

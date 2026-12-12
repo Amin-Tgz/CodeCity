@@ -18,6 +18,18 @@
   "libuv": [
     {"kind":"function call","from":{"file":"src/unix/core.c","name":"uv_run"},"to":{"file":"src/timer.c","name":"uv__run_timers"},"site":{"ref":"uv__run_timers"}}
   ],
+  "doxygen-comparison": [
+    {"kind":"include","from":{"file":"src/entry.cpp"},"to":{"file":"include/control.hpp"}},
+    {"kind":"include","from":{"file":"src/entry.cpp"},"to":{"file":"include/fast.hpp"}},
+    {"kind":"include","from":{"file":"src/entry.cpp"},"to":{"file":"include/slow.hpp"},"present":false},
+    {"kind":"inherits","from":{"name":"audit::Worker"},"to":{"name":"audit::Base"}},
+    {"kind":"function call","from":{"file":"src/entry.cpp","line":11},"to":{"file":"src/control.cpp","line":8},"site":{"line":12}},
+    {"kind":"function call","from":{"file":"src/control.cpp","line":8},"to":{"file":"src/control.cpp","line":4},"site":{"line":8}},
+    {"kind":"function call","from":{"file":"src/entry.cpp","line":11},"to":{"file":"src/control.cpp","line":5},"site":{"line":13}},
+    {"kind":"function call","from":{"file":"src/entry.cpp","line":11},"to":{"file":"src/control.cpp","line":6},"site":{"line":13},"present":false},
+    {"kind":"function call","from":{"file":"src/entry.cpp","line":11},"to":{"file":"src/control.cpp","line":7},"site":{"line":14}},
+    {"kind":"function call","from":{"file":"src/entry.cpp","line":11},"to":{"file":"src/control.cpp","line":4},"present":false}
+  ],
   "opencv": [
     {"kind":"include","from":{"file":"modules/imgproc/src/filter.dispatch.cpp"},"to":{"file":"modules/core/include/opencv2/core/utils/logger.hpp"}},
     {"kind":"include","from":{"file":"modules/imgproc/src/precomp.hpp"},"to":{"file":"modules/imgproc/include/opencv2/imgproc.hpp"}},

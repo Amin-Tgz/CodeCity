@@ -1,0 +1,5 @@
+@INCLUDE               = Doxyfile
+OUTPUT_DIRECTORY       = output/clang
+CLANG_ASSISTED_PARSING = YES
+CLANG_DATABASE_PATH    = build
+CLANG_ADD_INC_PATHS    = NO

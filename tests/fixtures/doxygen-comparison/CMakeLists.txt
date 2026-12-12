@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+project(CodeCityDoxygenAudit LANGUAGES CXX)
+add_library(audit STATIC src/control.cpp src/entry.cpp)
+target_include_directories(audit PRIVATE include)
+target_compile_definitions(audit PRIVATE AUDIT_FAST=1)
