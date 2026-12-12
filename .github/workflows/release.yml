@@ -2,7 +2,7 @@ name: Node package
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    tags: ['v*', '!v*-*']
     branches: ['codex/release-v*']
 permissions:
   contents: write
