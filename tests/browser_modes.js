@@ -21,7 +21,11 @@ export async function runModeChecks(page, projectPath) {
   await page.locator('#folder-path').fill(projectPath);
   await page.locator('#folder-submit').click();
   await page.waitForFunction(()=>document.body.classList.contains('has-project')&&document.getElementById('loading').style.display==='none');
-  assert(!await visible('#search')&&!await visible('#filter')&&!await visible('#sel-streets')&&await visible('#sel-height'),'Simple shows mapping and hides search, district, and streets');
+  assert(!await visible('#search')&&!await visible('#filter')&&await visible('#sel-height'),'Simple shows mapping and hides search and district filtering');
+  const relationships = page.locator('#topbar #sel-streets');
+  assert(await relationships.isVisible() && await relationships.isEnabled(),'Relationships is accessible from the Simple top bar');
+  await relationships.selectOption('selected');
+  assert(await page.evaluate(()=>window.__codecity.streetMode==='selected'),'the top bar updates city highlighting');
   await page.locator('#list-btn').click();
   await page.locator('.list-row').filter({hasText:'Widget'}).first().click();
   await page.locator('#list-close').click();
@@ -29,11 +33,13 @@ export async function runModeChecks(page, projectPath) {
   assert(await visible('#details-open-editor')&&await visible('#details-editor-select'),'editor action works in Simple');
   await page.locator('.metric-explain[data-metric="loc"]').click();
   assert(await page.locator('html').getAttribute('data-mode')==='advanced'&&await visible('.metric-evidence p:first-of-type'),'metric click reveals Advanced evidence');
+  assert(await relationships.isVisible() && await relationships.inputValue()==='selected','Advanced keeps the same relationship control and choice');
   await page.locator('#details-close').click();
   await page.locator('[data-mode-choice="simple"]').click();
   await page.locator('#ui-language').selectOption('fa');
   assert(await page.locator('html').getAttribute('dir')==='rtl'&&await page.locator('[data-mode-choice="simple"]').textContent()==='ساده','mode labels and layout support Persian');
   await page.setViewportSize({width:390,height:844});
+  assert(await relationships.isVisible(),'Relationships is visible on mobile in Persian');
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
   assert(!overflow,'mobile layout has no page overflow');
   await page.screenshot({path:'output/playwright/simple-mobile-fa.png'});

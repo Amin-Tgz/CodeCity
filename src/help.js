@@ -25,9 +25,9 @@ export const HELP_SECTIONS=[
   ['🔍 Inspecting buildings',[
     'Click a building or select it from the building list. Open in editor opens the file at line in your preferred editor; Open in file manager reveals the source file.',
     'Advanced details include metric evidence, members, incoming and outgoing links, and cycles. Select a member to open in editor. Editor link settings accepts {path}, {line}, and {end} placeholders.',
+    'Highlight related buildings',
   ]],
   ['🛠️ Advanced tools',[
-    'Highlight related buildings',
     'Evidence-based candidates for review. Generated code is excluded.',
   ]],
   ['🧭 Navigation and tips',[

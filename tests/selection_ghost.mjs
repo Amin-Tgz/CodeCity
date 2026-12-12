@@ -55,9 +55,11 @@ try {
     for (let i = 0; i < 10; i++) small.update(0.1);
     small.select(c.body);
     expect(b.matFull.opacity === 1 && a.matFull.emissive.getHexString() === 'fbbf24', 'new selection kept the previous dimming');
+    expect(b.matFull.emissiveIntensity === 0, 'old neighbor stayed highlighted');
     small.setStreetMode('off');
-    expect(b.matFull.opacity === 1, 'off mode dimmed buildings');
+    expect(b.matFull.opacity === 1 && a.matFull.emissiveIntensity === 0, 'off mode left relationship highlighting on');
     small.setStreetMode('selected');
+    expect(a.matFull.emissive.getHexString() === 'fbbf24', 'reenabling highlighting did not restore the neighbor');
     small.select(null);
     expect([...small.byBuilding.values()].every((e) => e.matFull.opacity === 1), 'clearing the selection kept buildings dimmed');
     small.dispose();
@@ -65,7 +67,9 @@ try {
     // Large city: the instanced path must not fade instances either.
     const large = makeCity(600);
     const largeOther = large.byBuilding.get('b3');
+    const matrixVersion = large.instances.instanceMatrix.version;
     large.select(large.byBuilding.get('b0').body);
+    expect(large.instances.instanceMatrix.version === matrixVersion, 'selection rewrote unrelated instance transforms');
     const opacities = [...large.instances.geometry.getAttribute('instanceOpacity').array];
     expect(!!large.instances, 'large city is not instanced');
     expect(opacities.every((value) => value === 1), `${opacities.filter((value) => value < 1).length} instances faded while selected`);

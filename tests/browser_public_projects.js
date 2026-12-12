@@ -29,7 +29,8 @@ export async function runPublicProjectChecks(page, projectPath, name, {structura
     assert(model.totals.buildings>100&&model.rendered===model.totals.buildings&&model.renderCount>0,'full project scans, validates, and renders');
     assert(model.duplicateIds===0,'building identities are unique');
     assert(await page.locator('#sel-height').isVisible()&&await page.locator('#tl-play').isVisible(),'Simple exposes metrics and Git history');
-    for(const id of ['filter','sel-streets'])assert(!await page.locator('#'+id).isVisible(),`Simple hides ${id}`);
+    assert(!await page.locator('#filter').isVisible(),'Simple hides district filters');
+    assert(await page.locator('#topbar #sel-streets').isVisible(),'Simple exposes Relationships in the top bar');
 
     await page.locator('#sel-height').selectOption('deps');
     await page.locator('#sel-footprint').selectOption('loc');

@@ -149,6 +149,7 @@ function wireUI(model) {
   selH.onchange = selF.onchange = selC.onchange = selM.onchange = applyMapping;
 
   const selStreets = document.getElementById('sel-streets');
+  selStreets.disabled = !city.model.buildings.length;
   selStreets.value = streetPreference || (city.graphView==='all'?'selected':'all');
   selStreets.onchange = (e) => {streetPreference=e.target.value;city.setStreetMode(streetPreference);};
   city.setStreetMode(selStreets.value);

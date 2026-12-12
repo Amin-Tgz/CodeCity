@@ -14,7 +14,7 @@ function colorFor(b, cKey, cMin, cMax) {
 }
 import { facadeTextures, applyWindowUV } from './textures.js';
 import { StreetNetwork, STREET_Y } from './streets.js';
-import {relationshipNeighbors, relationshipRole} from './relationships.js';
+import {relationshipIndex, relationshipNeighbors, relationshipRole} from './relationships.js';
 import {projectCityGraph} from './city-graph.js';
 
 const GROUND_SIZE = 260;
@@ -72,6 +72,7 @@ export class City {
   }
 
   _computeDegrees() {
+    this.incident = relationshipIndex(this.model).incident;
     const deg = new Map();
     for (const b of this.model.buildings) deg.set(b.id, 0);
     for (const r of this.model.roads) {
@@ -126,19 +127,26 @@ export class City {
     this.streetMode = mode;
     if (this.street) this.street.setMode(mode);
     if(mode==='off')this.relationshipPulse=0;
-    this._refreshAppearance();
+    this.revision = (this.revision || 0) + 1;
+    this._refreshFocusedAppearance();
   }
 
   setRoadsVisible(v) { this.setStreetMode(v ? 'all' : 'off'); }
 
   // relationship-on-demand: focus a building's incident streets
   setFocusBuilding(id) {
-    const changed=this.focusId!==(id||null);
+    const previousId = this.focusId, previousRelated = this.related;
     this.focusId = id || null;
-    this.related=this.focusId?relationshipNeighbors(this.model.roads,this.focusId):new Map();
-    if(changed)this.relationshipPulse=this.focusId&&this.streetMode!=='off'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.getElementById('pause-motion')?.checked ? .65 : 0;
+    this.related = this.focusId ? relationshipNeighbors(this.incident.get(this.focusId) || [], this.focusId) : new Map();
+    if(previousId!==this.focusId)this.relationshipPulse=this.focusId&&this.streetMode!=='off'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.getElementById('pause-motion')?.checked ? .65 : 0;
     if (this.street) this.street.setFocus(this.focusId);
-    this._refreshAppearance();
+    this._refreshFocusedAppearance(previousId, previousRelated);
+  }
+
+  _refreshFocusedAppearance(previousId = this.focusId, previousRelated = this.related) {
+    const affected = new Set([previousId, this.focusId, ...previousRelated.keys(), ...this.related.keys()]);
+    affected.delete(null);
+    for (const id of affected) this._restore(id);
   }
 
   dispose() {
@@ -395,10 +403,12 @@ export class City {
     this.instances.computeBoundingBox();this.instances.computeBoundingSphere();
   }
 
-  _syncInstance(e) {
+  _syncInstance(e, updateTransform = true) {
     const mesh=this.instances;if(!mesh||e.instanceIndex==null)return;
-    const matrix=new THREE.Matrix4(),p=new THREE.Vector3(e.center.x,e.body.position.y,e.center.z),size=new THREE.Vector3(e.half.w*2,e.body.geometry.parameters.height*e.body.scale.y,e.half.d*2);
-    if(!e.group.visible)size.set(0,0,0);matrix.compose(p,new THREE.Quaternion(),size);mesh.setMatrixAt(e.instanceIndex,matrix);mesh.instanceMatrix.needsUpdate=true;
+    if (updateTransform) {
+      const matrix=new THREE.Matrix4(),p=new THREE.Vector3(e.center.x,e.body.position.y,e.center.z),size=new THREE.Vector3(e.half.w*2,e.body.geometry.parameters.height*e.body.scale.y,e.half.d*2);
+      if(!e.group.visible)size.set(0,0,0);matrix.compose(p,new THREE.Quaternion(),size);mesh.setMatrixAt(e.instanceIndex,matrix);mesh.instanceMatrix.needsUpdate=true;
+    }
     const m=e.matFull;mesh.setColorAt(e.instanceIndex,m.color);mesh.instanceColor.needsUpdate=true;
     const opacity=mesh.geometry.getAttribute('instanceOpacity'),glow=mesh.geometry.getAttribute('instanceGlow');
     opacity.setX(e.instanceIndex,m.opacity);opacity.needsUpdate=true;glow.setXYZ(e.instanceIndex,m.emissive.r*m.emissiveIntensity,m.emissive.g*m.emissiveIntensity,m.emissive.b*m.emissiveIntensity);glow.needsUpdate=true;
@@ -454,7 +464,7 @@ export class City {
       m.transparent = opacity < 1;
       m.opacity = opacity;
     }
-    if(this.instances)this._syncInstance(e);
+    if(this.instances)this._syncInstance(e, false);
   }
 
   _refreshAppearance() {
@@ -499,12 +509,9 @@ export class City {
   }
 
   select(hit) {
-    const prev = this.selected && this.selected.userData.buildingId;
     this.selected = hit || null;
-    if (prev) this._restore(prev);
     this.setFocusBuilding(hit?.userData.buildingId);
     if (!this.selected) return null;
-    this._restore(this.selected.userData.buildingId);
     const e = this.byBuilding.get(this.selected.userData.buildingId);
     return e ? e.building : null;
   }
@@ -541,7 +548,11 @@ export class City {
     }
     const visible = new Set([...this.byBuilding].filter(([, e]) => e.group.visible).map(([id]) => id));
     if (this.street) this.street.setVisibleBuildings(visible);
-    if (this.hoveredId && !visible.has(this.hoveredId)) this.hoveredId = null;
+    if (this.hoveredId && !visible.has(this.hoveredId)) {
+      const previous = this.hoveredId;
+      this.hoveredId = null;
+      this._restore(previous);
+    }
     if (this.selected && !visible.has(this.selected.userData.buildingId)) this.select(null);
   }
 

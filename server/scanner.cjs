@@ -22,6 +22,7 @@ const GROUPS = {
 const EXT = Object.fromEntries(Object.entries(GROUPS).flatMap(([lang, exts]) => exts.split(' ').map(e => ['.'+e, lang])));
 const MAX_BYTES = 2_000_000;
 const MAX_FILES = 20_000;
+const READ_BATCH_SIZE = 16;
 const normalize = s => s.replaceAll('\\','/');
 const isJS = lang => lang==='javascript'||lang==='typescript';
 
@@ -63,11 +64,12 @@ function imports(text, lang) {
   return [...found];
 }
 function analyzeFile(file, text, options={}) {
-  const lang = path.extname(file).toLowerCase()==='.h'&&/\b(namespace|class|template)\s|::/.test(text)?'cpp':language(file), lines = text.split(/\r?\n/);
-  if (lines.at(-1) === '') lines.pop();
-  const loc = lines.length;
+  const lang = path.extname(file).toLowerCase()==='.h'&&/\b(namespace|class|template)\s|::/.test(text)?'cpp':language(file);
   if(['javascript','typescript'].includes(lang)) return parseJS(file,text,options);
   const syntax=languageParsers.parse(file,text,lang);if(syntax)return {...syntax,imports:syntax.imports||imports(text,lang)};
+  const lines = text.split(/\r?\n/);
+  if (lines.at(-1) === '') lines.pop();
+  const loc = lines.length;
   const district = normalize(path.dirname(file));
   const members = [];
   for (let i=0;i<lines.length;i++) {
@@ -265,8 +267,37 @@ async function scan(root,options={}) {
   if(!(await fs.stat(root)).isDirectory()) throw Error('Choose a project folder.');
   await languageParsers.initialize();
   const rules=validateRules(options.exclusions),exclude=matcher(rules),files=[],warnings=[],manifestDirs=new Set();let excludedFiles=0;
+  const pending = [];
+  async function flushReads() {
+    const batch = pending.splice(0);
+    const results = await Promise.all(batch.map(async ({full, file}) => {
+      try {
+        if ((await fs.stat(full)).size > MAX_BYTES) return {warning: `Skipped large file: ${file}`};
+        const buf = await fs.readFile(full);
+        if (buf.includes(0)) return null;
+        const text = buf.toString('utf8');
+        return isSource(file, text) ? {source: {file, text}} : null;
+      } catch {
+        return {warning: `Cannot read ${file}`};
+      }
+    }));
+    // Keep the traversal order for deterministic models, warnings and file limits.
+    for (let i = 0; i < batch.length && files.length < MAX_FILES; i++) {
+      const {file, manifest} = batch[i];
+      if (manifest) manifestDirs.add(path.posix.dirname(file));
+      const result = results[i];
+      if (result?.warning) warnings.push(result.warning);
+      if (result?.source) files.push(result.source);
+    }
+  }
   async function walk(dir) {
-    let entries; try {entries=await fs.readdir(dir,{withFileTypes:true});} catch {warnings.push(`Cannot read ${path.relative(root,dir)}`);return;}
+    let entries;
+    try {entries=await fs.readdir(dir,{withFileTypes:true});}
+    catch {
+      if (pending.length) await flushReads();
+      warnings.push(`Cannot read ${path.relative(root,dir)}`);
+      return;
+    }
     entries.sort((a,b)=>a.name.localeCompare(b.name));
     for(const e of entries) {
       if(e.isSymbolicLink()) continue;
@@ -274,16 +305,12 @@ async function scan(root,options={}) {
       if(exclude.file(file,e.isDirectory())){excludedFiles++;continue;}
       if(e.isDirectory()) {if(!SKIP.has(e.name)&&!e.name.startsWith('.')) await walk(full);continue;}
       if(!e.isFile()||files.length>=MAX_FILES) continue;
-      if(e.name==='go.mod'||e.name==='Cargo.toml')manifestDirs.add(path.posix.dirname(file));
-      try {
-        if((await fs.stat(full)).size>MAX_BYTES) {warnings.push(`Skipped large file: ${file}`);continue;}
-        const buf=await fs.readFile(full);if(buf.includes(0)) continue;
-        const text=buf.toString('utf8');
-        if(isSource(file,text)) files.push({file,text});
-      } catch {warnings.push(`Cannot read ${file}`);}
+      pending.push({full, file, manifest: e.name==='go.mod'||e.name==='Cargo.toml'});
+      if (pending.length === READ_BATCH_SIZE) await flushReads();
     }
   }
   await walk(root);
+  if (pending.length) await flushReads();
   const walked=Date.now();
   const compilation=await require('./cpp-includes.cjs').readCompileCommands(root,warnings);
   const manifests=await readModuleManifests(root,manifestDirs);

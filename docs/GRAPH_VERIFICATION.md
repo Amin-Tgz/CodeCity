@@ -186,3 +186,51 @@ precision or recall for a full project.
 
 Doxygen remains an optional verification tool. This run supports prioritizing
 translation-unit preprocessing and typed call resolution for C/C++.
+
+## Relationship selection and scan performance
+
+The comparison uses review commit `706b904` as the baseline on Windows x64 with
+Node 22.13.1. It uses the complete local checkouts of Vue (`4ab865a`, TypeScript),
+Django (`7f48e26`, Python), and OpenCV (`07e29c2`, C++), using the default
+CodeCity scan exclusions.
+
+The scan time includes launch of the bundled analysis worker, file discovery,
+analysis, history, and transfer of the finished model. Each build runs three
+times per project. The scripts alternate the first build for each pair and
+leave filesystem caching to the OS. The selection benchmark uses each
+repository's Dependency Graph, times seven batches of 128 building selections,
+and reports the median time per selection. It measures the CPU work in
+`City.select`, including Three.js material and instance updates. The percentage
+is the reduction in median elapsed time.
+
+| Project | Source files | Worker scan before / after | Scan reduction | Selection CPU before / after | Selection reduction |
+|---|---:|---:|---:|---:|---:|
+| Vue | 565 | 1.82 s / 1.49 s | 18.1% | 0.230 ms / 0.009 ms | 95.9% |
+| Django | 3,508 | 15.00 s / 11.32 s | 24.6% | 6.522 ms / 0.006 ms | 99.91% |
+| OpenCV | 5,692 | 47.36 s / 39.61 s | 16.4% | 10.577 ms / 0.006 ms | 99.95% |
+
+The scan comparison hashes the complete JSON models with the scan timing block
+removed. This comparison checks the graph, source evidence, call sites, metadata,
+and deterministic ordering for regressions. Each project's six models had
+identical hashes. The selection benchmark also checks
+12 snapshots of neighbor roles, material colors and opacity, and clearing the
+selection in the three relationship modes. All 12 snapshots matched for each
+repository, including the instanced opacity and glow values. Vue exceeds the existing JS/TS
+whole-program analysis limit, so its scan comparison covers its available
+module graph and metrics. The small JS/TS call-resolution fixtures exercise the
+compiler-based call path separately.
+
+To reproduce from the repository root, extract the baseline's runtime files
+into a separate directory and pass the project roots to the scan benchmark. The
+following PowerShell commands use the review Git metadata and local benchmark
+checkout paths.
+
+```powershell
+$baseline = 'output/perf-706b904'
+$reports = 'output/performance-review'
+New-Item -ItemType Directory -Force -Path $baseline | Out-Null
+git --git-dir=output/graph-review.git --work-tree=. archive --format=tar --output=output/perf-706b904.tar 706b904 server src vendor
+tar -xf output/perf-706b904.tar -C $baseline
+node scripts/benchmark-scan-compare.cjs $baseline $reports output/research/projects/vue output/research/projects/django output/research/projects/opencv
+node scripts/benchmark-selection.mjs $baseline "$reports/vue.json" "$reports/django.json" "$reports/opencv.json"
+```

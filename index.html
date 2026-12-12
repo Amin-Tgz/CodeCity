@@ -40,6 +40,14 @@
         <button type="button" data-city-graph="files" aria-pressed="false" title="Direct file includes and imports">Include graph</button>
         <button type="button" data-city-graph="dependencies" aria-pressed="true" title="Dependencies between classes and modules">Dependency graph</button>
       </div>
+      <label id="city-relationships" for="sel-streets">
+        <span>Relationships</span>
+        <select id="sel-streets" disabled>
+          <option value="all">Ground streets</option>
+          <option value="selected" selected>Highlight related buildings</option>
+          <option value="off">off</option>
+        </select>
+      </label>
       <button id="history-toggle" class="mini-btn" hidden>Build history</button>
       <button id="auto-hide-panels" class="mini-btn" data-advanced hidden aria-pressed="false" title="Auto-hide panels">Auto-hide</button>
       <button id="project-menu-btn" class="mini-btn" aria-expanded="false" aria-controls="project-menu">Project</button>
@@ -160,14 +168,6 @@
     <details><summary>Package minimap</summary><div id="minimap"></div></details>
     </div>
     <div class="panel-title">Layers</div>
-    <div class="ctrl-row" data-advanced hidden>
-      <label for="sel-streets">Relationships</label>
-      <select id="sel-streets">
-        <option value="all">Ground streets</option>
-        <option value="selected" selected>Highlight related buildings</option>
-        <option value="off">off</option>
-      </select>
-    </div>
     <div class="toggles">
       <label class="pill" data-advanced hidden><input type="checkbox" id="chk-grid" checked /><span>grid</span></label>
       <label class="pill"><input type="checkbox" id="pause-motion" /><span>Pause animations</span></label>

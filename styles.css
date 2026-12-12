@@ -52,6 +52,7 @@ html[data-mode="simple"] body:not(.has-project) #stats { display: none; }
   html[data-mode="simple"] #topbar .mode-switch { grid-column: span 4; }
   html[data-mode="simple"] #topbar .mode-switch button { flex: 1; }
   html[data-mode="simple"] #topbar #city-graph-switch { grid-column: 1 / -1; }
+  html[data-mode="simple"] #city-relationships { grid-column: 1 / -1; justify-content: space-between; }
   html[data-mode="simple"] #project-menu-btn,
   html[data-mode="simple"] #ui-language { grid-column: span 2; width: 100%; }
   html[data-mode="simple"] #topbar .icon-btn-lg { width: 100%; }
@@ -195,6 +196,8 @@ button:active:not(:disabled) { transform: scale(.97); }
 .stats b { color: var(--text); font-weight: 700; }
 
 .top-actions { margin-inline-start: auto; display: flex; align-items: center; gap: 10px; }
+#city-relationships { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+#sel-streets { min-width: 0; max-width: 100%; padding: 8px; border: 1px solid var(--panel-border); border-radius: 8px; background: var(--panel-solid); color: var(--text); }
 
 .segmented {
   display: flex;

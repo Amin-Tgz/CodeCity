@@ -27,8 +27,8 @@ CodeCity runs on Node.js 22.13 or newer. It starts in **Simple** mode with an
 empty city. Choose **Project → Open project** and select a folder. Source is
 scanned locally without installing or executing the project's dependencies.
 
-Simple mode includes **Map metrics** and **Git history**. Search, district
-filters, and street controls are available in Advanced mode. Set height,
+Simple mode includes **Map metrics**, **Git history**, and **Relationships**.
+Search and district filters are available in Advanced mode. Set height,
 footprint, colour, and mapping, then click **Save as default** to store them in
 `~/.codecity/profile.json` (on Windows, `%USERPROFILE%\.codecity\profile.json`).
 This profile is loaded at the next launch, including when the launcher uses a
@@ -155,7 +155,7 @@ by default; checkout installers use the checkout itself.
 metric defaults, Git history, the legend, the building list, selected-building
 connections and source preview close at hand.
 
-Choose **Advanced** for district filtering, street controls, investigations,
+Choose **Advanced** for district filtering, investigations,
 shared-route inspection, minimap, grid, auto-hide, auto-orbit, metric evidence,
 member lists, editor settings, and scan diagnostics. Clicking a metric opens
 its evidence in Advanced. Switching to Simple clears district filters and
@@ -164,7 +164,7 @@ The interface and investigation explanations support all eight UI languages.
 
 Then drag to orbit, wheel to zoom, right-drag to pan, click a building for
 details. Use the building list, the district filter, the metric dropdowns, and
-the streets / grid toggles.
+the top-bar **Relationships** control and the grid toggle.
 
 The UI language selector offers English, Spanish, French, German, Chinese,
 Japanese, Arabic, and Persian. Arabic and Persian use a right-to-left layout;
@@ -185,8 +185,9 @@ Blue indicates incoming dependencies, amber outgoing, and purple both directions
 A brief light pulse introduces the related buildings; paused animations and
 reduced motion disable it. The dependency map in the details panel has directed
 arrows and selectable nodes, with keyboard support and expandable neighbor lists.
-**Ground streets** shows the active graph in the city. In Advanced mode,
-choose **Highlight related buildings** to show connections on selection or
+The top-bar **Relationships** control is available in Simple and Advanced.
+**Ground streets** shows the active graph in the city.
+Choose **Highlight related buildings** to show connections on selection or
 **Off** to turn off city relationship highlighting and streets.
 
 Building details have **copy path**, **Open in editor** (with VS Code, Cursor, or system default selection), and **Open in file manager** actions.
