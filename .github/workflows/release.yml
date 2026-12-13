@@ -25,7 +25,8 @@ jobs:
             tag="v$(node -p "require('./package.json').version")"
           fi
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-          git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
+          # A shallow tag checkout can have a local ref to the peeled commit.
+          git ls-remote --exit-code --refs origin "refs/tags/$tag" >/dev/null
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
   test:
     needs: version
