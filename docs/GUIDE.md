@@ -42,7 +42,7 @@ of retained source, 256 MB of transferred objects, and 20,000 candidate files.
 ### One-command npm / npx launch
 
 The standalone [codecity-viewer](https://www.npmjs.com/package/codecity-viewer)
-package is published on npm. The latest release is **0.4.2**. With Node.js
+package is published on npm. The latest release is **0.5.0**. With Node.js
 22.13.0 or newer and npm installed, no Git installation, clone, or build is needed:
 
 ```bash
@@ -52,7 +52,7 @@ codecity /path/to/project
 npx --yes --package=codecity-viewer codecity /path/to/project
 ```
 
-To pin this release, use `npm install -g codecity-viewer@0.4.2`.
+To pin this release, use `npm install -g codecity-viewer@0.5.0`.
 Git is only required for Git history features.
 
 ### Source checkout and development builds
@@ -79,7 +79,7 @@ To check a locally built package:
 
 ```bash
 npm pack
-npx --yes --package ./codecity-viewer-0.4.2.tgz codecity
+npx --yes --package ./codecity-viewer-0.5.0.tgz codecity
 ```
 
 The launcher opens your browser, prints its URL, and chooses a free port if
@@ -395,8 +395,8 @@ Extensions view (`Ctrl+Shift+X`), or use the command line:
 code --install-extension Amin-Tz.codecity
 ```
 
-To install an offline build instead, download `codecity-0.4.2.vsix` from
-[release v0.4.2](https://github.com/Amin-Tgz/CodeCity/releases/tag/v0.4.2), press
+To install an offline build instead, download `codecity-0.5.0.vsix` from
+[release v0.5.0](https://github.com/Amin-Tgz/CodeCity/releases/tag/v0.5.0), press
 `Ctrl+Shift+P`, choose **Extensions: Install from VSIX...**, and select it.
 
 Once installed, open a folder and either:

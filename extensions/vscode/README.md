@@ -46,9 +46,9 @@ search for it in the Extensions view (`Ctrl+Shift+X`), or run:
 code --install-extension Amin-Tz.codecity
 ```
 
-The latest release is **0.4.2**. To install an offline build, download
-`codecity-0.4.2.vsix` from
-[release v0.4.2](https://github.com/Amin-Tgz/CodeCity/releases/tag/v0.4.2) and use
+The latest release is **0.5.0**. To install an offline build, download
+`codecity-0.5.0.vsix` from
+[release v0.5.0](https://github.com/Amin-Tgz/CodeCity/releases/tag/v0.5.0) and use
 **Extensions: Install from VSIX...**.
 
 Then:

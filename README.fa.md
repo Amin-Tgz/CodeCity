@@ -25,7 +25,7 @@ npm install -g codecity-viewer
 codecity .
 ```
 
-**آخرین نسخه: 0.4.2.** پیش‌نیاز: **Node.js نسخهٔ 22.13.0 یا جدیدتر** و npm.
+**آخرین نسخه: 0.5.0.** پیش‌نیاز: **Node.js نسخهٔ 22.13.0 یا جدیدتر** و npm.
 به نصب Git، کلون مخزن یا ساخت پروژه نیازی نیست. Git فقط برای قابلیت‌های تاریخچه
 لازم است. روش‌های مبتنی بر مخزن مخصوص توسعه‌اند و در بخش
 [توسعه و مستندات](#توسعه-و-مستندات) آمده‌اند.
@@ -60,7 +60,7 @@ JavaScript/TypeScript یا ۴ مگابایت کد این زبان‌ها، مع�
 
 ## شروع کار
 
-**آخرین نسخه: [0.4.2](https://github.com/Amin-Tgz/CodeCity/releases/tag/v0.4.2).**
+**آخرین نسخه: [0.5.0](https://github.com/Amin-Tgz/CodeCity/releases/tag/v0.5.0).**
 
 ### ۱. استفاده از CLI نصب‌شده (Windows, macOS, Linux)
 
@@ -79,8 +79,8 @@ codecity /path/to/project
 npx --yes --package=codecity-viewer codecity /path/to/project
 ```
 
-آخرین نسخهٔ npm برابر **0.4.2** است. برای نصب دقیق همین نسخه، از دستور
-`npm install -g codecity-viewer@0.4.2` استفاده کنید. Git فقط برای قابلیت‌های
+آخرین نسخهٔ npm برابر **0.5.0** است. برای نصب دقیق همین نسخه، از دستور
+`npm install -g codecity-viewer@0.5.0` استفاده کنید. Git فقط برای قابلیت‌های
 تاریخچهٔ Git لازم است.
 
 ### ۲. افزونه وی‌اس‌کد (VS Code Extension)
@@ -95,8 +95,8 @@ npx --yes --package=codecity-viewer codecity /path/to/project
 code --install-extension Amin-Tz.codecity
 ```
 
-اگر بستهٔ آفلاین می‌خواهید، فایل `codecity-0.4.2.vsix` را از
-[ریلیز v0.4.2](https://github.com/Amin-Tgz/CodeCity/releases/tag/v0.4.2) دانلود کنید،
+اگر بستهٔ آفلاین می‌خواهید، فایل `codecity-0.5.0.vsix` را از
+[ریلیز v0.5.0](https://github.com/Amin-Tgz/CodeCity/releases/tag/v0.5.0) دانلود کنید،
 `Ctrl+Shift+P` را بزنید، `Extensions: Install from VSIX...` را انتخاب کرده و
 فایل را برگزینید.
 

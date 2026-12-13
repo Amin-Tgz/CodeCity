@@ -2,6 +2,16 @@
 
 All notable changes to the CodeCity VS Code extension are documented here.
 
+## 0.5.0
+
+- Switch the city between direct file links and class or module dependencies.
+- Choose relationship highlighting or ground streets from the top bar.
+- Inspect local callers and callees, including compiler-resolved JavaScript and
+  TypeScript calls on supported project sizes.
+- Use linear metric mapping by default and ten levels in box-plot mode.
+- Read project files in bounded parallel batches and update the buildings
+  affected by each selection.
+
 ## 0.4.2
 
 - Open the viewer immediately while the initial project scan runs, avoiding the

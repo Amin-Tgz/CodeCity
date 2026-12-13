@@ -25,7 +25,7 @@ npm install -g codecity-viewer
 codecity .
 ```
 
-**Latest version: 0.4.2.** Requires Node.js **22.13.0 or newer** and npm.
+**Latest version: 0.5.0.** Requires Node.js **22.13.0 or newer** and npm.
 No Git installation, repository clone, or build is required. Git is optional
 for history features. Repository-based setup is documented under
 [Development and documentation](#development-and-documentation).
@@ -59,7 +59,7 @@ files, 2 MB per file, and two minutes of analysis.
 
 ## Get started
 
-**Latest release: [0.4.2](https://github.com/Amin-Tgz/CodeCity/releases/tag/v0.4.2).**
+**Latest release: [0.5.0](https://github.com/Amin-Tgz/CodeCity/releases/tag/v0.5.0).**
 
 ### 1. Use the installed CLI (Windows, macOS, Linux)
 
@@ -78,8 +78,8 @@ Or run the published package without a global installation:
 npx --yes --package=codecity-viewer codecity /path/to/project
 ```
 
-The latest npm version is **0.4.2**. To install that exact version, use
-`npm install -g codecity-viewer@0.4.2`. Git is only needed for Git history features.
+The latest npm version is **0.5.0**. To install that exact version, use
+`npm install -g codecity-viewer@0.5.0`. Git is only needed for Git history features.
 
 ### 2. VS Code Extension
 Explore 3D code cities directly inside Visual Studio Code. The extension is
@@ -98,8 +98,8 @@ You can also install from the command line:
 code --install-extension Amin-Tz.codecity
 ```
 
-Prefer an offline package? Download `codecity-0.4.2.vsix` from
-[release v0.4.2](https://github.com/Amin-Tgz/CodeCity/releases/tag/v0.4.2), press
+Prefer an offline package? Download `codecity-0.5.0.vsix` from
+[release v0.5.0](https://github.com/Amin-Tgz/CodeCity/releases/tag/v0.5.0), press
 `Ctrl+Shift+P`, choose `Extensions: Install from VSIX...`, and select it.
 
 See the [extension README](extensions/vscode/README.md) for commands, settings,
